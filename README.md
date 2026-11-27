@@ -266,23 +266,41 @@ docker compose down -v       # borra Postgres, Redis y la caché de Whisper
 
 No es una caída del servidor: el trabajo no tiene proveedor de LLM configurado.
 La imagen Docker no incluye OpenCode, así que Compose usa `openai` por defecto.
-Crea o edita `.env` con:
+Hay tres caminos:
+
+**1. Créditos de OpenCode Console** (recomendado si ya los tienes). Consigue la
+API key en <https://opencode.ai/console> y edita `.env`:
 
 ```dotenv
-RECETARIO_LLM_PROVIDER=openai
-RECETARIO_LLM_API_KEY=sk-...
-RECETARIO_LLM_MODEL=gpt-4o-mini
+RECETARIO_LLM_API_KEY=tu-llave-de-console
+RECETARIO_LLM_BASE_URL=https://opencode.ai/inference/openai/v1
+RECETARIO_LLM_MODEL=deepseek-v4.1-flash
 ```
 
-y recrea la API y el worker:
+Los modelos gratuitos `opencode/*-free` son otra cosa: solo funcionan dentro del
+CLI de OpenCode y tienen su propia cuota. Los créditos de Console se usan con su
+API key y el endpoint compatible con OpenAI, también desde Docker.
+
+**2. OpenRouter u otro proveedor compatible con OpenAI**:
+
+```dotenv
+RECETARIO_LLM_API_KEY=tu-llave-de-openrouter
+RECETARIO_LLM_BASE_URL=https://openrouter.ai/api/v1
+RECETARIO_LLM_MODEL=openai/gpt-4o-mini
+```
+
+Si OpenRouter devuelve `402 Insufficient credits`, la llave es válida pero esa
+cuenta no tiene saldo; añade créditos o usa otra llave.
+
+**3. Un servidor local** (Ollama, LM Studio, vLLM): apunta
+`RECETARIO_LLM_BASE_URL` a su URL y usa cualquier valor no vacío como llave.
+
+Después de editar `.env`, recrea la API y el worker y pulsa **Reintentar** en
+`/importar`:
 
 ```powershell
 docker compose up -d --force-recreate api worker
 ```
-
-Después pulsa **Reintentar** en `/importar`. Si usas un servidor local compatible
-con OpenAI (Ollama, LM Studio, vLLM), apunta `RECETARIO_LLM_BASE_URL` a su URL y
-usa cualquier valor no vacío como llave.
 
 En local, sin Docker, el proveedor por defecto es OpenCode y no necesita llave.
 Si su cuota gratuita está agotada verás `provider.free-limit`: espera un rato,
