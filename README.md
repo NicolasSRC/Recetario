@@ -3,10 +3,12 @@
 Convierte un enlace de TikTok de cocina en una receta estructurada, validada y
 guardada en un recetario propio que se puede buscar, editar y exportar.
 
-> **Estado:** F2 y F3 completadas; F4 implementada y verificada de punta a punta
-> con 15 videos reales (metadatos, audio, frames y OCR). Falta la extracción con
-> LLM real por cuota del modelo gratuito y la medición OCR vs visión, porque el
-> lote disponible es de recetas habladas y casi no trae texto en pantalla.
+> **Estado:** F2, F3 y F5 completadas; F4 implementada y verificada de punta a
+> punta con 15 videos reales (metadatos, audio, frames y OCR). La extracción real
+> con el modelo gratuito de OpenCode ya funciona (fixture 01: 5 ingredientes, 3
+> pasos, confianza 0.9). Falta correr el lote de 15 videos para cerrar el
+> criterio 10/15 y la medición OCR vs visión, porque el lote disponible es de
+> recetas habladas y casi no trae texto en pantalla.
 > Ver [`docs/FASES.md`](docs/FASES.md).
 
 ## Qué resuelve
@@ -88,6 +90,49 @@ Comprobar:
 
 La base de datos SQLite (`backend/data/recetario.db`) se crea sola al arrancar.
 Los trabajos se ejecutan en hilos (`RECETARIO_JOB_RUNNER=thread`), sin Redis.
+
+### Modelos gratuitos de OpenCode
+
+El backend local usa `RECETARIO_LLM_PROVIDER=opencode` por defecto y no necesita
+llave. El modelo se elige con `RECETARIO_OPENCODE_MODEL`; el valor recomendado es
+`opencode/deepseek-v4.1-flash-free`.
+
+La cuota gratuita es **por modelo**. Si uno se agota (`provider.free-limit`),
+cambia a otro `*-free` sin tocar el código:
+
+```dotenv
+RECETARIO_OPENCODE_MODEL=opencode/big-pickle
+# Alternativas probadas: opencode/mimo-v2.6-flash-free, opencode/beam-free,
+# opencode/flint-40b-free, opencode/iceman-free,
+# opencode/nemotron-3.5-lightning-free, opencode/nemotron-3.5-super-vl-free.
+```
+
+El agente `.opencode/agents/recetario-extractor.md` no debe fijar `model`,
+`steps` ni `permissions`: el tier gratuito rechaza esas reglas con
+`provider.free-limit`. El adaptador pasa el modelo con `--model` y aplana el
+prompt a una sola línea, porque `opencode run` solo lee la primera línea del
+mensaje posicional.
+
+Los modelos `opencode/*-free` no se pueden llamar por HTTP desde fuera de
+OpenCode; por eso el backend local ejecuta el CLI. Los créditos de Console y las
+suscripciones Go son productos distintos.
+
+Docker no incluye OpenCode. Para usar los modelos gratuitos con el frontend de
+Docker, detén la API y el worker de Compose y arranca el backend en el host
+contra el Postgres de Docker:
+
+```powershell
+docker compose stop api worker
+cd backend
+$env:RECETARIO_DATABASE_URL="postgresql+psycopg://recetario:recetario@127.0.0.1:5432/recetario"
+$env:RECETARIO_JOB_RUNNER="thread"
+$env:RECETARIO_LLM_PROVIDER="opencode"
+$env:RECETARIO_OPENCODE_MODEL="opencode/deepseek-v4.1-flash-free"
+..\.venv\Scripts\python.exe -m uvicorn app.asgi:app --host 0.0.0.0 --port 8000
+```
+
+El frontend de Docker (`http://localhost:3000`) sigue funcionando porque llama a
+`http://localhost:8000`. Si cambiaste `POSTGRES_PASSWORD`, ajusta la URL.
 
 ### 4. Arrancar el frontend
 

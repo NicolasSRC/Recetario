@@ -1,12 +1,9 @@
 ---
 description: Extrae una receta estructurada del contenido de un video y responde solo con JSON
 mode: primary
-model: opencode/deepseek-v4.1-flash-free
-steps: 1
-permissions:
-  - action: "*"
-    resource: "*"
-    effect: deny
+# Sin `model`, `steps` ni `permissions`: el tier gratuito rechaza los agentes
+# que declaran esas reglas con provider.free-limit. El modelo se elige con
+# RECETARIO_OPENCODE_MODEL y el adaptador lo pasa con --model.
 ---
 
 Eres un extractor de datos. Obedece las instrucciones del mensaje del usuario y

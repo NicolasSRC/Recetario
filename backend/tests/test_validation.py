@@ -3,8 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from decimal import Decimal
 
+import pytest
+
 from app.domain.content import RecipeContext, VideoMetadata
-from app.domain.schemas import Evidence, Ingredient, RecipeDraft, Status, Unit
+from app.domain.schemas import Difficulty, Evidence, Ingredient, RecipeDraft, Status, Unit
 from app.domain.validation import validate_recipe
 from app.pipeline.extract_recipe import assemble_recipe
 
@@ -92,3 +94,23 @@ def test_source_se_construye_desde_los_metadatos(
     assert recipe.source.author == "chef"
     assert recipe.source.platform == "tiktok"
     assert recipe.extraction.sources_used == [Evidence.CAPTION]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("fácil", Difficulty.FACIL),
+        ("Fácil", Difficulty.FACIL),
+        ("easy", Difficulty.FACIL),
+        ("difícil", Difficulty.DIFICIL),
+        ("media", Difficulty.MEDIA),
+        ("imposible", None),
+    ],
+)
+def test_difficulty_se_normaliza(
+    raw: str,
+    expected: Difficulty | None,
+    make_draft: Callable[..., RecipeDraft],
+) -> None:
+    draft = make_draft(difficulty=raw)
+    assert draft.difficulty is expected

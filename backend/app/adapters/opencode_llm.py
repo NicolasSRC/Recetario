@@ -82,6 +82,15 @@ def extract_json_payload(text: str) -> str:
     return cleaned[start : end + 1]
 
 
+def _single_line(text: str) -> str:
+    """`opencode run` solo usa la primera línea del mensaje posicional.
+
+    El prompt incluye la receta y el esquema JSON en varias líneas; si se pasa
+    tal cual, el modelo solo ve el encabezado y pide que le peguen el contenido.
+    """
+    return " ".join(line.strip() for line in text.splitlines() if line.strip())
+
+
 def _resolve_executable(name: str) -> str:
     """En Windows, PowerShell bloquea el .ps1: se usa el .cmd equivalente."""
     resolved = shutil.which(name)
@@ -151,7 +160,7 @@ class OpenCodeLLM:
             self._model,
             "--format",
             "json",
-            prompt,
+            _single_line(prompt),
         ]
 
         try:

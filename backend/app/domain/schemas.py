@@ -10,6 +10,7 @@ El mismo esquema se usa para:
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -153,6 +154,31 @@ class RecipeDraft(BaseModel):
     @classmethod
     def _normalize_language(cls, value: str) -> str:
         return value.strip().lower()
+
+    @field_validator("difficulty", mode="before")
+    @classmethod
+    def _normalize_difficulty(cls, value: object) -> object:
+        """Acepta «fácil», «easy» o «Fácil» y lo reduce al enum del esquema."""
+        if value is None or not isinstance(value, str):
+            return value
+        plain = unicodedata.normalize("NFKD", value.strip().lower())
+        plain = "".join(char for char in plain if not unicodedata.combining(char))
+        synonyms = {
+            "facil": "facil",
+            "easy": "facil",
+            "baja": "facil",
+            "bajo": "facil",
+            "media": "media",
+            "medio": "media",
+            "medium": "media",
+            "moderada": "media",
+            "dificil": "dificil",
+            "hard": "dificil",
+            "alta": "dificil",
+            "alto": "dificil",
+        }
+        # Un valor raro no debe tumbar la receta: se deja sin dificultad.
+        return synonyms.get(plain)
 
     @property
     def total_time_min(self) -> int | None:

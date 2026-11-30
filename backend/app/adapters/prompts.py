@@ -32,6 +32,7 @@ Reglas obligatorias:
 8. `language` es un código ISO 639-1 (es, en).
 9. Los pasos van en orden, con el texto tal como lo explica el autor.
 10. `nutrition` solo si el autor da cifras; nunca las estimes.
+11. `difficulty` solo puede ser "facil", "media", "dificil" o null (sin tildes).
 """
 
 TASK_PROMPT = """\

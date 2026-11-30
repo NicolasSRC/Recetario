@@ -10,6 +10,7 @@ from app.adapters.opencode_llm import (
     OpenCodeError,
     OpenCodeLLM,
     OpenCodeQuotaError,
+    _single_line,
     extract_json_payload,
     parse_event_stream,
 )
@@ -76,6 +77,11 @@ def test_extract_json_payload(raw: str, expected: str) -> None:
 def test_extract_json_payload_sin_json() -> None:
     with pytest.raises(OpenCodeError):
         extract_json_payload("no hay nada")
+
+
+def test_single_line_elimina_saltos_y_espacios() -> None:
+    # `opencode run` solo lee la primera línea del mensaje posicional.
+    assert _single_line("línea 1\n\n  línea 2  \nlínea 3") == "línea 1 línea 2 línea 3"
 
 
 async def test_extract_devuelve_el_draft(

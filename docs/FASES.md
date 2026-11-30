@@ -1,6 +1,6 @@
 # Fases del proyecto — estado de avance
 
-> Documento vivo. Última actualización: **12 de noviembre de 2026**.
+> Documento vivo. Última actualización: **30 de noviembre de 2026**.
 > Referencia: `Recetario con IA Requerimientos del proyecto.md` (sección 7).
 
 ## Leyenda
@@ -18,8 +18,8 @@
 
 | Fase | Alcance | Estado | Criterio de aceptación | Verificación |
 | --- | --- | --- | --- | --- |
-| **F1** | MVP sin interfaz: URL/texto → receta JSON validada por CLI | 🟡 **En curso** | 10 de 15 videos producen JSON válido | Metadatos 15/15, audio y frames reales verificados; falta el LLM real (cuota agotada) |
-| **F2** | Persistencia y API REST | ✅ **Completada** | OpenAPI publicado, integración en verde, reprocesar no duplica | CRUD, exportación, trabajos en segundo plano y 153 tests en verde |
+| **F1** | MVP sin interfaz: URL/texto → receta JSON validada por CLI | 🟡 **En curso** | 10 de 15 videos producen JSON válido | Metadatos 15/15, audio y frames reales verificados; extracción real con modelo gratuito verificada en la fixture 01; falta correr el lote de 15 videos |
+| **F2** | Persistencia y API REST | ✅ **Completada** | OpenAPI publicado, integración en verde, reprocesar no duplica | CRUD, exportación, trabajos en segundo plano y 160 tests en verde |
 | **F3** | Frontend: libro, edición, aprobación, exportación | ✅ **Completada** | Flujo e2e completo en CI | E2E de Playwright (2 casos), PDF, CI de backend/frontend/e2e |
 | **F4** | Frames y agente con herramientas | 🟡 **En curso** | Mejora medible frente a F1 en videos con texto en pantalla | Frames, OCR/visión, agente, traza y eval implementados y probados con 15 videos reales; el lote real casi no trae texto en pantalla, así que la mejora no es medible todavía |
 | **F5** | Cola, reintentos y despliegue | ✅ **Completada** | `docker compose up` levanta todo y CI en verde | Compose verificado en local (5 servicios, Postgres + pgvector, worker Celery, alta y búsqueda) y CI en verde, incluido el build de imágenes |
@@ -52,25 +52,32 @@ estructurada, validada y trazable — antes de añadir base de datos o interfaz.
 | Puertos | `VideoExtractor`, `Transcriber`, `RecipeLLM` (RF-05, RNF-09) | ✅ |
 | Adaptadores | Manual (RF-04), yt-dlp con guardia SSRF, faster-whisper, OpenAI/instructor | ✅ |
 | Proveedor LLM | Adaptador OpenCode local (`opencode run`) + adaptador API OpenAI, seleccionables por `RECETARIO_LLM_PROVIDER` | ✅ |
-| Agente OpenCode | `.opencode/agents/recetario-extractor.md`: sin herramientas, solo JSON | ✅ |
+| Agente OpenCode | `.opencode/agents/recetario-extractor.md`: mínimo, sin `model`, `steps` ni `permissions` (el tier gratuito los rechaza); solo devuelve JSON | ✅ |
 | Pipeline | `pipeline/extract_recipe.py`: LLM → ensamblado → validación con reintentos (RF-23) | ✅ |
 | CLI | `recetario parse` y `recetario ingest` (`--url`, archivos, `--dry-run`, `--out`) | ✅ |
 | Fixtures | 4 casos: caption completo, transcripción en inglés, texto en pantalla, no-receta | ✅ |
-| Pruebas | **153 tests** en total (dominio, adaptadores, API, trabajos, cola y agente), cobertura >90 % en dominio | ✅ |
+| Pruebas | **160 tests** en total (dominio, adaptadores, API, trabajos, cola y agente), cobertura >90 % en dominio | ✅ |
 | Calidad | `ruff check`, `ruff format --check` y `mypy` limpios | ✅ |
 
 ### 2.2 Pendiente para cerrar F1
 
 | Tarea | Por qué falta | Prioridad |
 | --- | --- | --- |
-| Ejecutar el pipeline con LLM real sobre las fixtures | La cuota gratuita de OpenCode sigue agotada (`provider.free-limit`) | Alta |
-| Contar 10/15 JSON válidos con los 15 videos reales | Los metadatos (15/15), el audio y los frames ya están verificados; solo falta la extracción con LLM | Alta |
+| Ejecutar el pipeline con LLM real sobre las fixtures | **Resuelto:** con el prompt aplanado, el agente mínimo y la dificultad normalizada, `deepseek-v4.1-flash-free` y `big-pickle` extraen la fixture 01 (5 ingredientes, 3 pasos, confianza 0.9–0.95) | — |
+| Contar 10/15 JSON válidos con los 15 videos reales | Los metadatos (15/15), el audio y los frames ya están verificados; falta correr el lote completo con el modelo gratuito | Alta |
 
 > **Verificado con datos reales (11 nov 2026):** las 15 URLs de TikTok
 > responden con yt-dlp 2026.10.26 (duraciones 14–164 s, captions de 59–1850
 > caracteres), `faster-whisper small` transcribe español real (video 01: 1742
 > caracteres en 48,7 s) y la ruta de frames + OCR funciona de punta a punta.
-> El único bloqueo para cerrar el criterio 10/15 es la cuota del modelo.
+>
+> **Verificado con LLM real (30 nov 2026):** la fixture 01 produce una receta
+> válida con 5 ingredientes, 3 pasos y confianza 0.9–0.95, tanto por CLI como
+> por la API local (`POST /api/v1/jobs` → `lista`, 15 s). Los fallos anteriores
+> no eran de cuota: `opencode run` solo lee la primera línea del mensaje, el
+> agente declaraba `steps`/`permissions` (el tier gratuito los rechaza con
+> `provider.free-limit`) y `difficulty: "fácil"` no coincidía con el enum. Los
+> tres puntos están corregidos y cubiertos por pruebas.
 
 ### 2.3 Cómo verificar el estado actual
 
@@ -116,7 +123,7 @@ con base de datos, estados de trabajo e idempotencia.
 | Procesamiento | `ThreadJobRunner` en hilos daemon; sustituible por una cola real en F5 | ✅ |
 | CORS | Orígenes locales configurables (`cors_origins` + `cors_origin_regex`) | ✅ |
 | OpenAPI | Generado automáticamente en `/docs` y `/openapi.json` | ✅ |
-| Pruebas | 153 tests: CRUD, búsqueda, exportación, duplicados, validación, trabajos, agente, clasificación de errores, idempotencia y reintentos | ✅ |
+| Pruebas | 160 tests: CRUD, búsqueda, exportación, duplicados, validación, trabajos, agente, clasificación de errores, idempotencia y reintentos | ✅ |
 
 ### 3.2 Pendiente (no bloquea el criterio de aceptación)
 
@@ -410,7 +417,7 @@ worker.
 | Reintentos | ✅ un error transitorio se reprograma con espera creciente; un error de configuración termina en `fallida` sin reintentar |
 | Postgres | ✅ 8 tablas creadas y extensión `vector` disponible |
 | Alta manual + búsqueda | ✅ `POST /api/v1/recipes` crea la receta en Postgres y `GET /api/v1/recipes?q=patatas` la encuentra |
-| `pytest`, `ruff`, `mypy` | ✅ 153 tests, sin hallazgos |
+| `pytest`, `ruff`, `mypy` | ✅ 160 tests, sin hallazgos |
 | `pip-audit --skip-editable` | ✅ sin vulnerabilidades |
 | `npm audit --audit-level=high` | ✅ 0 altas/críticas (7 moderadas en tooling de ESLint) |
 | E2E de Playwright | ✅ 2 casos en verde |
