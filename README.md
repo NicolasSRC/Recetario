@@ -322,6 +322,10 @@ RECETARIO_LLM_BASE_URL=https://opencode.ai/inference/openai/v1
 RECETARIO_LLM_MODEL=deepseek-v4.1-flash
 ```
 
+Si Console responde `402 ... balance is empty`, la llave es válida pero la cuenta
+no tiene saldo. Añade créditos en <https://opencode.ai/console> o usa los modelos
+gratuitos con el backend local (sección «Modelos gratuitos de OpenCode»).
+
 Los modelos gratuitos `opencode/*-free` son otra cosa: solo funcionan dentro del
 CLI de OpenCode y tienen su propia cuota. Los créditos de Console se usan con su
 API key y el endpoint compatible con OpenAI, también desde Docker.

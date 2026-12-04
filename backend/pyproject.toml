@@ -25,6 +25,9 @@ ocr = ["pytesseract>=0.3", "Pillow>=10"]
 # F2 en adelante.
 api = [
     "fastapi>=0.112",
+    # FastAPI 0.164/0.165 usa la firma antigua de opentelemetry._logs.get_logger;
+    # 1.46 la volvió keyword-only y la API falla con 500 en /health.
+    "opentelemetry-api>=1.44,<1.46",
     "uvicorn[standard]>=0.30",
     "sqlalchemy>=2.0",
     "alembic>=1.13",
