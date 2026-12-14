@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.jobs import router as jobs_router
+from app.api.routes.media import router as media_router
 from app.api.routes.recipes import router as recipes_router
 from app.config import Settings, get_settings
 from app.db.session import create_db_engine, create_session_factory, init_db
@@ -22,8 +23,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Recetario API",
-        version="0.2.0",
-        description="De un TikTok a una receta estructurada, editable y exportable.",
+        version="0.3.0",
+        description=(
+            "Organiza la descripción de un video en una receta editable, "
+            "con foto y enlace."
+        ),
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
@@ -46,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(recipes_router, prefix="/api/v1")
     app.include_router(jobs_router, prefix="/api/v1")
+    app.include_router(media_router)
 
     @app.get("/health", tags=["health"])
     def health() -> dict[str, str]:

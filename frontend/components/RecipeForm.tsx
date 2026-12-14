@@ -1,14 +1,17 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { PlusIcon, SpinnerIcon, TrashIcon } from "@/components/Icons";
+import { mediaUrl } from "@/lib/api";
 import type {
   Difficulty,
   Evidence,
   Ingredient,
   Recipe,
   RecipeContent,
+  RecipeFormResult,
   Step,
   Unit,
 } from "@/lib/types";
@@ -124,9 +127,12 @@ function makeKey(prefix: string): string {
 export interface RecipeFormProps {
   initial?: Recipe;
   submitLabel?: string;
-  onSubmit: (content: RecipeContent) => Promise<void>;
+  onSubmit: (result: RecipeFormResult) => Promise<void>;
   onCancel?: () => void;
 }
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function RecipeForm({
   initial,
@@ -135,6 +141,7 @@ export function RecipeForm({
   onCancel,
 }: RecipeFormProps) {
   const formId = useId();
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -161,6 +168,12 @@ export function RecipeForm({
     (initial?.equipment ?? []).join(", "),
   );
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [videoUrl, setVideoUrl] = useState(initial?.video_url ?? "");
+
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(() =>
     initial?.ingredients.length
@@ -179,6 +192,48 @@ export function RecipeForm({
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const existingImageUrl = initial?.image_url
+    ? mediaUrl(initial.image_url)
+    : null;
+  const shownImage = imageFile
+    ? previewUrl
+    : removeImage
+      ? null
+      : existingImageUrl;
+
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setImageError(null);
+    if (!file) {
+      setImageFile(null);
+      setPreviewUrl(null);
+      return;
+    }
+    if (!IMAGE_TYPES.includes(file.type)) {
+      setImageError("Usa una foto JPG, PNG o WebP.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError("La foto supera los 10 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPreviewUrl(typeof reader.result === "string" ? reader.result : null);
+    };
+    reader.readAsDataURL(file);
+    setImageFile(file);
+    setRemoveImage(false);
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    setPreviewUrl(null);
+    setRemoveImage(Boolean(initial?.image_url));
+    setImageError(null);
+    if (fileInput.current) fileInput.current.value = "";
+  }
 
   function updateIngredient(key: string, patch: Partial<IngredientDraft>) {
     setIngredients((current) =>
@@ -200,6 +255,17 @@ export function RecipeForm({
 
     if (!title.trim()) {
       setError("La receta necesita un título.");
+      return;
+    }
+
+    if (imageError) {
+      setError(imageError);
+      return;
+    }
+
+    const trimmedVideo = videoUrl.trim();
+    if (trimmedVideo && !/^https?:\/\//i.test(trimmedVideo)) {
+      setError("El enlace del video debe empezar por http:// o https://.");
       return;
     }
 
@@ -261,11 +327,12 @@ export function RecipeForm({
         ),
       ),
       notes: notes.trim() || null,
+      video_url: trimmedVideo || null,
     };
 
     setSaving(true);
     try {
-      await onSubmit(content);
+      await onSubmit({ content, imageFile, removeImage });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "No se pudo guardar la receta.",
@@ -310,6 +377,74 @@ export function RecipeForm({
             onChange={(event) => setDescription(event.target.value)}
             placeholder="La clásica tortilla española, jugosa por dentro."
           />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-start">
+          <div>
+            <span className="field-label">Foto de la receta</span>
+            <div className="relative flex h-32 w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-ink-soft/30 bg-paper-2/60">
+              {shownImage ? (
+                <img
+                  src={shownImage}
+                  alt="Vista previa de la foto de la receta"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="px-3 text-center text-xs leading-relaxed text-ink-soft/70">
+                  JPG, PNG o WebP
+                  <br />
+                  hasta 10 MB
+                </span>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                className="rounded-full border border-ink-soft/25 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+              >
+                {shownImage ? "Cambiar foto" : "Elegir foto"}
+              </button>
+              {shownImage ? (
+                <button
+                  type="button"
+                  onClick={clearImage}
+                  className="rounded-full border border-danger/30 px-3 py-1.5 text-xs font-medium text-danger transition hover:bg-danger/10"
+                >
+                  Quitar
+                </button>
+              ) : null}
+            </div>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleImageChange}
+              className="sr-only"
+            />
+            {imageError ? (
+              <p className="mt-1 text-xs text-danger">{imageError}</p>
+            ) : null}
+          </div>
+
+          <div>
+            <label className="field-label" htmlFor={`${formId}-video`}>
+              Enlace del video (opcional)
+            </label>
+            <input
+              id={`${formId}-video`}
+              className="field font-mono text-sm"
+              value={videoUrl}
+              onChange={(event) => setVideoUrl(event.target.value)}
+              placeholder="https://www.tiktok.com/@chef/video/…"
+              inputMode="url"
+              autoComplete="off"
+            />
+            <p className="mt-2 text-xs leading-relaxed text-ink-soft/80">
+              Solo se guarda el enlace: la receta queda completa aunque el video
+              desaparezca.
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -460,7 +595,7 @@ export function RecipeForm({
                   }
                   disabled={ingredients.length === 1}
                   aria-label={`Quitar ingrediente ${index + 1}`}
-                  className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-md text-ink-soft transition hover:bg-wine/10 hover:text-wine disabled:cursor-not-allowed disabled:opacity-30"
+                  className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-md text-ink-soft transition hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   <TrashIcon width={17} height={17} />
                 </button>
@@ -491,7 +626,7 @@ export function RecipeForm({
                         optional: event.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-[#7b2d3b]"
+                    className="h-4 w-4 accent-primary"
                   />
                   Opcional
                 </label>
@@ -508,7 +643,7 @@ export function RecipeForm({
               emptyIngredient(makeKey("ing")),
             ])
           }
-          className="inline-flex items-center gap-2 rounded-full border border-ink-soft/25 px-4 py-2 text-sm font-medium text-ink transition hover:border-wine/40 hover:bg-wine/5 hover:text-wine"
+          className="inline-flex items-center gap-2 rounded-full border border-ink-soft/25 px-4 py-2 text-sm font-medium text-ink transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
         >
           <PlusIcon width={16} height={16} />
           Añadir ingrediente
@@ -533,7 +668,7 @@ export function RecipeForm({
             >
               <span
                 aria-hidden
-                className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-wine/10 font-serif text-sm font-semibold text-wine"
+                className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 font-serif text-sm font-semibold text-primary"
               >
                 {index + 1}
               </span>
@@ -580,7 +715,7 @@ export function RecipeForm({
                 }
                 disabled={steps.length === 1}
                 aria-label={`Quitar paso ${index + 1}`}
-                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-soft transition hover:bg-wine/10 hover:text-wine disabled:cursor-not-allowed disabled:opacity-30"
+                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-soft transition hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <TrashIcon width={16} height={16} />
               </button>
@@ -593,7 +728,7 @@ export function RecipeForm({
           onClick={() =>
             setSteps((current) => [...current, emptyStep(makeKey("step"))])
           }
-          className="inline-flex items-center gap-2 rounded-full border border-ink-soft/25 px-4 py-2 text-sm font-medium text-ink transition hover:border-wine/40 hover:bg-wine/5 hover:text-wine"
+          className="inline-flex items-center gap-2 rounded-full border border-ink-soft/25 px-4 py-2 text-sm font-medium text-ink transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
         >
           <PlusIcon width={16} height={16} />
           Añadir paso
@@ -643,7 +778,7 @@ export function RecipeForm({
         <p
           id={`${formId}-error`}
           role="alert"
-          className="rounded-lg border border-wine/30 bg-wine/10 px-4 py-3 text-sm text-wine"
+          className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
         >
           {error}
         </p>
@@ -653,7 +788,7 @@ export function RecipeForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-full bg-wine px-6 py-2.5 text-sm font-semibold text-paper shadow-card transition hover:bg-wine-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wine/50 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-paper shadow-card transition hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
         >
           {saving ? <SpinnerIcon width={17} height={17} /> : null}
           {saving ? "Guardando…" : submitLabel}

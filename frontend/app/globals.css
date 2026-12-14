@@ -1,18 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-desk: #1e1811;
-  --color-desk-soft: #2b2318;
-  --color-paper: #f8f1e1;
-  --color-paper-2: #f1e7d2;
-  --color-paper-3: #e9dcc1;
-  --color-ink: #2b2118;
-  --color-ink-soft: #6d5b45;
-  --color-wine: #7b2d3b;
-  --color-wine-soft: #a4525f;
-  --color-gold: #b48a4a;
-  --color-gold-soft: #d8bc86;
-  --color-sage: #5c6f55;
+  --color-desk: #0f1f17;
+  --color-desk-soft: #173022;
+  --color-paper: #f6f3e7;
+  --color-paper-2: #ece7d5;
+  --color-paper-3: #e2dcc6;
+  --color-ink: #1d2a22;
+  --color-ink-soft: #5c6a5e;
+  --color-primary: #1e6b46;
+  --color-primary-soft: #2f8a5c;
+  --color-accent: #5f8f3f;
+  --color-accent-soft: #a3c47f;
+  --color-sage: #4f6b52;
+  --color-danger: #a5382a;
+  --color-danger-soft: #cf6a55;
 
   --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua",
     Palatino, Georgia, "Times New Roman", serif;
@@ -34,12 +36,12 @@
     background-image:
       radial-gradient(
         circle at 50% -10%,
-        rgba(180, 138, 74, 0.16),
+        rgba(95, 143, 63, 0.2),
         transparent 55%
       ),
       radial-gradient(
         circle at 85% 100%,
-        rgba(123, 45, 59, 0.18),
+        rgba(30, 107, 70, 0.22),
         transparent 45%
       ),
       repeating-linear-gradient(
@@ -53,7 +55,7 @@
   }
 
   ::selection {
-    background: var(--color-gold-soft);
+    background: var(--color-accent-soft);
     color: var(--color-ink);
   }
 }
@@ -69,7 +71,7 @@
     ),
     radial-gradient(
       circle at 90% 92%,
-      rgba(180, 138, 74, 0.12),
+      rgba(95, 143, 63, 0.12),
       transparent 40%
     ),
     repeating-linear-gradient(
@@ -111,7 +113,7 @@
 
 /* Cinta de estado "por revisar". */
 .ribbon {
-  background: linear-gradient(135deg, #8f3544, #6d2331);
+  background: linear-gradient(135deg, #2f8a5c, #1e6b46);
   box-shadow: 0 6px 12px -6px rgba(0, 0, 0, 0.7);
 }
 
@@ -164,9 +166,9 @@
 }
 
 .field:focus {
-  border-color: var(--color-gold);
+  border-color: var(--color-accent);
   background: #fffdf8;
-  box-shadow: 0 0 0 3px rgba(180, 138, 74, 0.22);
+  box-shadow: 0 0 0 3px rgba(95, 143, 63, 0.22);
 }
 
 .field-label {
@@ -181,14 +183,14 @@
 
 /* Enlace con subrayado dibujado. */
 .link-ink {
-  color: var(--color-wine);
+  color: var(--color-primary);
   text-decoration: underline;
-  text-decoration-color: rgba(123, 45, 59, 0.35);
+  text-decoration-color: rgba(30, 107, 70, 0.35);
   text-underline-offset: 3px;
 }
 
 .link-ink:hover {
-  text-decoration-color: var(--color-wine);
+  text-decoration-color: var(--color-primary);
 }
 
 @media print {

@@ -16,6 +16,8 @@ class RecipeCreate(RecipeDraft):
 
     source_url: str | None = None
     author: str | None = None
+    image_url: str | None = None
+    video_url: str | None = None
 
 
 class RecipeUpdate(BaseModel):
@@ -35,6 +37,8 @@ class RecipeUpdate(BaseModel):
     nutrition: Nutrition | None = None
     notes: str | None = None
     status: Status | None = None
+    image_url: str | None = None
+    video_url: str | None = None
 
 
 class RecipePage(BaseModel):
@@ -45,28 +49,27 @@ class RecipePage(BaseModel):
 
 
 class JobCreate(BaseModel):
-    """Ingesta por URL o con texto pegado a mano (RF-04)."""
+    """Ingesta por enlace o con la descripción pegada a mano."""
 
     model_config = ConfigDict(extra="forbid")
 
     source_url: str | None = None
     author: str | None = None
+    # `description` es el nombre nuevo; `caption` se mantiene por compatibilidad.
+    description: str | None = None
     caption: str | None = None
-    transcript: str | None = None
-    screen_text: str | None = None
+    video_url: str | None = None
 
     @model_validator(mode="after")
     def _require_source(self) -> JobCreate:
-        has_text = any(
-            (value or "").strip() for value in (self.caption, self.transcript, self.screen_text)
-        )
+        has_text = any((value or "").strip() for value in (self.description, self.caption))
         if not (self.source_url or "").strip() and not has_text:
-            raise ValueError("indica una URL de TikTok o algún texto de entrada")
+            raise ValueError("indica una URL de TikTok o la descripción del video")
         return self
 
 
 class AgentEventOut(BaseModel):
-    """Una llamada del agente (RA-04), tal como la ve la interfaz."""
+    """Un paso del trabajo, tal como lo ve la interfaz."""
 
     model_config = ConfigDict(from_attributes=True)
 

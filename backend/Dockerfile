@@ -5,21 +5,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# ffmpeg para los frames, Tesseract para el OCR y el idioma español.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        ffmpeg \
-        tesseract-ocr \
-        tesseract-ocr-spa \
-    && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
 
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install --upgrade pip setuptools && pip install ".[api,audio,ocr,queue]"
+RUN pip install --upgrade pip setuptools && pip install ".[api,queue]"
 
-RUN mkdir -p /app/data/tmp
+RUN mkdir -p /app/data/tmp /app/data/media
 
 EXPOSE 8000
 

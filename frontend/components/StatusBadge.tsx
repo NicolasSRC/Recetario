@@ -2,15 +2,15 @@ import type { JobStatus, RecipeStatus } from "@/lib/types";
 
 const recipeTones: Record<string, string> = {
   aprobada: "border-sage/40 bg-sage/10 text-sage",
-  por_revisar: "border-wine/35 bg-wine/10 text-wine",
+  por_revisar: "border-accent/45 bg-accent/10 text-accent",
   descartada: "border-ink-soft/30 bg-ink-soft/10 text-ink-soft",
 };
 
 const jobTones: Record<string, string> = {
-  en_cola: "border-gold/50 bg-gold/10 text-gold",
-  procesando: "border-gold/60 bg-gold/15 text-gold",
+  en_cola: "border-accent/50 bg-accent/10 text-accent",
+  procesando: "border-accent/60 bg-accent/15 text-accent",
   lista: "border-sage/40 bg-sage/10 text-sage",
-  fallida: "border-wine/40 bg-wine/10 text-wine",
+  fallida: "border-danger/40 bg-danger/10 text-danger",
   cancelada: "border-ink-soft/30 bg-ink-soft/10 text-ink-soft",
 };
 

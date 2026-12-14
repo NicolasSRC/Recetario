@@ -75,6 +75,8 @@ export interface Recipe {
   tags: string[];
   nutrition: Nutrition | null;
   notes: string | null;
+  image_url: string | null;
+  video_url: string | null;
   source: Source;
   extraction: Extraction;
   status: RecipeStatus;
@@ -101,6 +103,7 @@ export interface RecipeContent {
   equipment: string[];
   tags: string[];
   notes: string | null;
+  video_url: string | null;
 }
 
 export interface RecipeCreateInput extends RecipeContent {
@@ -108,7 +111,17 @@ export interface RecipeCreateInput extends RecipeContent {
   author?: string | null;
 }
 
-export type RecipePatch = Partial<RecipeContent> & { status?: RecipeStatus };
+export type RecipePatch = Partial<RecipeContent> & {
+  status?: RecipeStatus;
+  image_url?: string | null;
+};
+
+/** Lo que devuelve el formulario: contenido, foto nueva y si se quita la actual. */
+export interface RecipeFormResult {
+  content: RecipeContent;
+  imageFile: File | null;
+  removeImage: boolean;
+}
 
 export type JobStatus =
   | "en_cola"
@@ -117,12 +130,7 @@ export type JobStatus =
   | "fallida"
   | "cancelada";
 
-export type JobStage =
-  | "descargando"
-  | "transcribiendo"
-  | "leyendo_pantalla"
-  | "extrayendo"
-  | "guardando";
+export type JobStage = "leyendo" | "extrayendo" | "guardando";
 
 export interface AgentEvent {
   step: number;
@@ -155,7 +163,8 @@ export interface Job {
 export interface JobCreateInput {
   source_url?: string;
   author?: string;
+  /** Descripción del video (también se acepta el alias `caption`). */
+  description?: string;
   caption?: string;
-  transcript?: string;
-  screen_text?: string;
+  video_url?: string;
 }

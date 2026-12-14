@@ -6,13 +6,25 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { RecipeForm } from "@/components/RecipeForm";
 import { api } from "@/lib/api";
-import type { RecipeContent } from "@/lib/types";
+import type { RecipeFormResult } from "@/lib/types";
 
 export default function NewRecipePage() {
   const router = useRouter();
 
-  async function handleCreate(content: RecipeContent) {
-    const recipe = await api.createRecipe({ ...content, source_url: null });
+  async function handleCreate(result: RecipeFormResult) {
+    const recipe = await api.createRecipe({
+      ...result.content,
+      source_url: null,
+    });
+
+    if (recipe.id && result.imageFile) {
+      try {
+        await api.uploadRecipeImage(recipe.id, result.imageFile);
+      } catch {
+        // La receta ya está creada; la foto se puede añadir al editarla.
+      }
+    }
+
     router.push(`/recetas/${recipe.id ?? ""}`);
   }
 
@@ -29,16 +41,16 @@ export default function NewRecipePage() {
       </div>
 
       <header className="max-w-2xl">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.32em] text-gold-soft/80">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.32em] text-accent-soft/80">
           Página en blanco
         </p>
         <h1 className="mt-2 font-serif text-4xl text-paper">
           Escribe una receta
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-paper/65">
-          Sin video ni inteligencia artificial: tu receta, tus palabras. Al
-          guardarla quedará aprobada y lista para cocinar. Puedes editar los
-          ingredientes y los pasos tantas veces como quieras.
+          Tu receta, tus palabras. Añade una foto y, si quieres, el enlace del
+          video del que sale. Al guardarla quedará aprobada y lista para
+          cocinar.
         </p>
       </header>
 

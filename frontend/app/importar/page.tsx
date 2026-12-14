@@ -15,24 +15,14 @@ import type { Job, JobStage } from "@/lib/types";
 
 const stages: { key: JobStage; label: string; hint: string }[] = [
   {
-    key: "descargando",
-    label: "Descargar el video",
-    hint: "Metadatos y audio con yt-dlp.",
-  },
-  {
-    key: "transcribiendo",
-    label: "Transcribir el audio",
-    hint: "faster-whisper, en tu equipo.",
-  },
-  {
-    key: "leyendo_pantalla",
-    label: "Leer el texto en pantalla",
-    hint: "Solo si faltan datos: frames con ffmpeg y OCR o visión.",
+    key: "leyendo",
+    label: "Leer la descripción",
+    hint: "Metadatos públicos del video, sin descargarlo.",
   },
   {
     key: "extrayendo",
-    label: "Extraer la receta",
-    hint: "El modelo ordena ingredientes y pasos.",
+    label: "Ordenar la receta",
+    hint: "El modelo organiza ingredientes y pasos.",
   },
   {
     key: "guardando",
@@ -42,22 +32,17 @@ const stages: { key: JobStage; label: string; hint: string }[] = [
 ];
 
 const toolLabels: Record<string, string> = {
-  get_metadata: "Leer metadatos",
-  transcribe_audio: "Transcribir el audio",
-  extract_frames: "Leer el texto en pantalla",
+  get_metadata: "Leer la descripción",
   extract_recipe: "Extraer la receta",
-  validate_recipe: "Validar la receta",
   save_recipe: "Guardar la receta",
-  ask_user: "Preguntar al usuario",
-  decision: "Decisión del agente",
 };
 
 const errorText: Record<string, string> = {
   url_invalida: "El enlace no parece ser de TikTok.",
   descarga_bloqueada:
-    "No se pudo descargar el video: puede ser privado, estar bloqueado o yt-dlp necesita actualizarse.",
-  transcripcion_vacia:
-    "El audio no tiene voz reconocible. Prueba pegando el texto del video.",
+    "No se pudo leer el video: puede ser privado, estar bloqueado o yt-dlp necesita actualizarse.",
+  descripcion_vacia:
+    "El video no trae una descripción útil. Pega el texto a mano para crear la receta.",
   esquema_invalido:
     "El modelo no devolvió una receta válida. Reintenta o escríbela a mano.",
   cuota_agotada:
@@ -70,9 +55,8 @@ const errorText: Record<string, string> = {
 export default function ImportPage() {
   const [mode, setMode] = useState<"url" | "texto">("url");
   const [url, setUrl] = useState("");
-  const [caption, setCaption] = useState("");
-  const [transcript, setTranscript] = useState("");
-  const [screenText, setScreenText] = useState("");
+  const [description, setDescription] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [author, setAuthor] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -116,13 +100,8 @@ export default function ImportPage() {
       setError("Pega el enlace del video de TikTok.");
       return;
     }
-    if (
-      mode === "texto" &&
-      !caption.trim() &&
-      !transcript.trim() &&
-      !screenText.trim()
-    ) {
-      setError("Pega al menos el caption, la transcripción o el texto en pantalla.");
+    if (mode === "texto" && !description.trim()) {
+      setError("Pega la descripción del video.");
       return;
     }
 
@@ -133,9 +112,8 @@ export default function ImportPage() {
           ? { source_url: url.trim() }
           : {
               author: author.trim() || undefined,
-              caption: caption.trim() || undefined,
-              transcript: transcript.trim() || undefined,
-              screen_text: screenText.trim() || undefined,
+              description: description.trim(),
+              video_url: videoUrl.trim() || undefined,
             },
       );
       setJob(created);
@@ -177,25 +155,15 @@ export default function ImportPage() {
     setJob(null);
     setError(null);
     setUrl("");
-    setCaption("");
-    setTranscript("");
-    setScreenText("");
+    setDescription("");
+    setVideoUrl("");
     setAuthor("");
   }
 
-  const visibleStages =
-    job?.kind === "texto"
-      ? stages.filter(
-          (s) =>
-            s.key !== "descargando" &&
-            s.key !== "transcribiendo" &&
-            s.key !== "leyendo_pantalla",
-        )
-      : stages;
   const currentStage = job?.stage
-    ? visibleStages.findIndex((stage) => stage.key === job.stage)
+    ? stages.findIndex((stage) => stage.key === job.stage)
     : -1;
-  const completed = job?.status === "lista" ? visibleStages.length : currentStage;
+  const completed = job?.status === "lista" ? stages.length : currentStage;
   const missingLlmKey =
     job?.error_message?.includes("RECETARIO_LLM_API_KEY") ?? false;
 
@@ -212,16 +180,16 @@ export default function ImportPage() {
       </div>
 
       <header className="max-w-2xl">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.32em] text-gold-soft/80">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.32em] text-accent-soft/80">
           Nueva página
         </p>
         <h1 className="mt-2 font-serif text-4xl text-paper">
-          De un video a tu recetario
+          De una descripción a tu recetario
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-paper/65">
-          Pega el enlace de TikTok y el recetario descarga el audio, lo
-          transcribe y convierte la receta en una página editable. Si el video
-          no tiene una receta, no se guarda nada.
+          Pega el enlace de un video y el recetario lee su descripción pública
+          para ordenar la receta. Si el video no tiene una descripción útil,
+          pega el texto a mano. No se descarga el video ni el audio.
         </p>
       </header>
 
@@ -241,7 +209,7 @@ export default function ImportPage() {
                   onClick={() => setMode("url")}
                   className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
                     mode === "url"
-                      ? "bg-wine text-paper shadow"
+                      ? "bg-primary text-paper shadow"
                       : "text-ink-soft hover:text-ink"
                   }`}
                 >
@@ -254,11 +222,11 @@ export default function ImportPage() {
                   onClick={() => setMode("texto")}
                   className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
                     mode === "texto"
-                      ? "bg-wine text-paper shadow"
+                      ? "bg-primary text-paper shadow"
                       : "text-ink-soft hover:text-ink"
                   }`}
                 >
-                  Pegar texto
+                  Pegar descripción
                 </button>
               </div>
 
@@ -285,39 +253,35 @@ export default function ImportPage() {
                 ) : (
                   <div className="space-y-4">
                     <div>
-                      <label className="field-label" htmlFor="caption">
-                        Caption del video
+                      <label className="field-label" htmlFor="description">
+                        Descripción del video
                       </label>
                       <textarea
-                        id="caption"
-                        className="field min-h-20 resize-y text-sm"
-                        value={caption}
-                        onChange={(event) => setCaption(event.target.value)}
-                        placeholder="El texto que escribió el autor…"
+                        id="description"
+                        className="field min-h-40 resize-y text-sm"
+                        value={description}
+                        onChange={(event) =>
+                          setDescription(event.target.value)
+                        }
+                        placeholder="Pega el texto que escribió el autor: ingredientes, pasos, tiempos…"
                       />
+                      <p className="mt-2 text-xs leading-relaxed text-ink-soft/80">
+                        Es el texto que el modelo organizará como receta. No hace
+                        falta transcribir el audio ni leer la pantalla.
+                      </p>
                     </div>
                     <div>
-                      <label className="field-label" htmlFor="transcript">
-                        Transcripción del audio
+                      <label className="field-label" htmlFor="video-url">
+                        Enlace del video (opcional)
                       </label>
-                      <textarea
-                        id="transcript"
-                        className="field min-h-28 resize-y text-sm"
-                        value={transcript}
-                        onChange={(event) => setTranscript(event.target.value)}
-                        placeholder="Acepta líneas con marcas [0.0s-3.2s] o texto plano…"
-                      />
-                    </div>
-                    <div>
-                      <label className="field-label" htmlFor="screen">
-                        Texto en pantalla
-                      </label>
-                      <textarea
-                        id="screen"
-                        className="field min-h-16 resize-y text-sm"
-                        value={screenText}
-                        onChange={(event) => setScreenText(event.target.value)}
-                        placeholder="Una línea por frame, por ejemplo: 200 g de harina"
+                      <input
+                        id="video-url"
+                        className="field font-mono text-sm"
+                        value={videoUrl}
+                        onChange={(event) => setVideoUrl(event.target.value)}
+                        placeholder="https://www.tiktok.com/@chef/video/…"
+                        inputMode="url"
+                        autoComplete="off"
                       />
                     </div>
                     <div>
@@ -338,7 +302,7 @@ export default function ImportPage() {
                 {error ? (
                   <p
                     role="alert"
-                    className="rounded-lg border border-wine/30 bg-wine/10 px-3 py-2 text-sm text-wine"
+                    className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger"
                   >
                     {error}
                   </p>
@@ -347,7 +311,7 @@ export default function ImportPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-full bg-wine px-6 py-2.5 text-sm font-semibold text-paper shadow-card transition hover:bg-wine-soft disabled:cursor-wait disabled:opacity-70"
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-paper shadow-card transition hover:bg-primary-soft disabled:cursor-wait disabled:opacity-70"
                 >
                   {submitting ? (
                     <SpinnerIcon width={17} height={17} />
@@ -390,7 +354,7 @@ export default function ImportPage() {
                   <div className="flex flex-wrap gap-3">
                     <Link
                       href={`/recetas/${job.recipe_id}`}
-                      className="inline-flex items-center gap-2 rounded-full bg-wine px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-wine-soft"
+                      className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-primary-soft"
                     >
                       Abrir la receta
                     </Link>
@@ -404,8 +368,8 @@ export default function ImportPage() {
                 </div>
               ) : job.status === "fallida" ? (
                 <div className="mt-6 space-y-4">
-                  <div className="rounded-lg border border-wine/25 bg-wine/5 p-4">
-                    <p className="text-sm font-semibold text-wine">
+                  <div className="rounded-lg border border-danger/25 bg-danger/5 p-4">
+                    <p className="text-sm font-semibold text-danger">
                       {missingLlmKey
                         ? "Falta configurar el proveedor del LLM."
                         : job.error_code
@@ -435,7 +399,7 @@ export default function ImportPage() {
                     <button
                       type="button"
                       onClick={() => void handleRetry()}
-                      className="rounded-full bg-wine px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-wine-soft"
+                      className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-primary-soft"
                     >
                       Reintentar
                     </button>
@@ -457,7 +421,7 @@ export default function ImportPage() {
                     <button
                       type="button"
                       onClick={() => void handleRetry()}
-                      className="rounded-full bg-wine px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-wine-soft"
+                      className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-primary-soft"
                     >
                       Volver a intentar
                     </button>
@@ -473,14 +437,14 @@ export default function ImportPage() {
               ) : (
                 <div className="mt-6 space-y-5">
                   <p className="flex items-center gap-2 text-sm text-ink-soft">
-                    <SpinnerIcon width={16} height={16} className="text-gold" />
+                    <SpinnerIcon width={16} height={16} className="text-accent" />
                     {job.status === "en_cola"
                       ? "Esperando turno…"
                       : "Trabajando en tu receta…"}
                   </p>
 
                   <ol className="space-y-4">
-                    {visibleStages.map((stage, index) => {
+                    {stages.map((stage, index) => {
                       const done = index < completed;
                       const active = index === currentStage;
                       return (
@@ -491,7 +455,7 @@ export default function ImportPage() {
                               done
                                 ? "border-sage bg-sage text-paper"
                                 : active
-                                  ? "border-gold bg-gold/20 text-gold"
+                                  ? "border-accent bg-accent/20 text-accent"
                                   : "border-ink-soft/25 text-ink-soft/50"
                             }`}
                           >
@@ -509,7 +473,7 @@ export default function ImportPage() {
                             >
                               {stage.label}
                               {active ? (
-                                <span className="ml-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-gold" />
+                                <span className="ml-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
                               ) : null}
                             </p>
                             <p className="text-xs text-ink-soft/70">
@@ -525,7 +489,7 @@ export default function ImportPage() {
                     <button
                       type="button"
                       onClick={() => void handleCancel()}
-                      className="rounded-full border border-ink-soft/30 px-4 py-2 text-sm font-medium text-ink transition hover:border-wine/50 hover:text-wine"
+                      className="rounded-full border border-ink-soft/30 px-4 py-2 text-sm font-medium text-ink transition hover:border-primary/50 hover:text-primary"
                     >
                       Cancelar
                     </button>
@@ -539,7 +503,7 @@ export default function ImportPage() {
               {job.events.length > 0 ? (
                 <details className="mt-6 rounded-lg border border-ink-soft/15 bg-paper-2/60 p-4">
                   <summary className="cursor-pointer text-sm font-medium text-ink">
-                    Qué hizo el agente
+                    Qué hizo el recetario
                     <span className="ml-2 text-xs font-normal text-ink-soft">
                       {job.events.filter((event) => event.tool !== "decision").length}{" "}
                       llamadas · ${job.cost_usd.toFixed(4)}
@@ -559,7 +523,7 @@ export default function ImportPage() {
                             </span>
                           ) : null}
                           {!event.ok ? (
-                            <span className="ml-2 font-normal text-wine">
+                            <span className="ml-2 font-normal text-danger">
                               falló
                             </span>
                           ) : null}
@@ -577,7 +541,7 @@ export default function ImportPage() {
               {error ? (
                 <p
                   role="alert"
-                  className="mt-4 rounded-lg border border-wine/30 bg-wine/10 px-3 py-2 text-sm text-wine"
+                  className="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger"
                 >
                   {error}
                 </p>
@@ -590,16 +554,15 @@ export default function ImportPage() {
           <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5">
             <h2 className="font-serif text-lg text-paper">Qué ocurre al pulsar</h2>
             <ol className="mt-3 space-y-2 text-sm text-paper/60">
-              <li>1. Se descarga solo el audio del video.</li>
-              <li>2. Se transcribe en tu equipo con faster-whisper.</li>
-              <li>3. El modelo une caption, audio y texto en pantalla.</li>
-              <li>4. La receta se valida y se guarda con su fuente.</li>
-              <li>5. El video temporal se borra al terminar.</li>
+              <li>1. Se lee la descripción pública del video.</li>
+              <li>2. El modelo ordena ingredientes, pasos y tiempos.</li>
+              <li>3. La receta se valida y se guarda con su fuente.</li>
+              <li>4. Después puedes añadirle una foto y el enlace del video.</li>
             </ol>
           </div>
 
-          <div className="rounded-xl border border-gold/20 bg-gold/5 p-5 text-sm leading-relaxed text-paper/60">
-            <p className="font-medium text-gold-soft">Si algo falla</p>
+          <div className="rounded-xl border border-accent/20 bg-accent/5 p-5 text-sm leading-relaxed text-paper/60">
+            <p className="font-medium text-accent-soft">Si algo falla</p>
             <p className="mt-2">
               El modelo gratuito de OpenCode tiene cuota diaria. Si se agota,
               el trabajo queda como <em>fallido</em> con el código{" "}
@@ -607,14 +570,14 @@ export default function ImportPage() {
               reintentarlo más tarde.
             </p>
             <p className="mt-2">
-              También puedes pegar el texto del video o escribir la receta a
-              mano.
+              También puedes pegar la descripción del video o escribir la receta
+              a mano.
             </p>
           </div>
 
           <Link
             href="/nueva"
-            className="block rounded-xl border border-white/10 bg-white/[0.03] p-5 text-sm text-paper/70 transition hover:border-gold/30 hover:text-paper"
+            className="block rounded-xl border border-white/10 bg-white/[0.03] p-5 text-sm text-paper/70 transition hover:border-accent/30 hover:text-paper"
           >
             <span className="font-medium text-paper">¿Sin video?</span>
             <span className="mt-1 block">

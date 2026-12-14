@@ -1,8 +1,13 @@
 # ADR-001 · Pipeline híbrido con agente solo para decisiones
 
-- **Estado:** aceptado
+- **Estado:** ⏸️ **reemplazado** por el pivote «solo descripción» (2026-12-14)
 - **Fecha:** 2026-11-10
 - **Fase:** F1 (decisión), F4 (implementación del agente)
+
+> **Nota (2026-12-14):** el agente se retiró junto con la descarga de audio y los
+> frames. El pipeline actual es fijo: leer la descripción, extraer con el LLM,
+> validar y guardar. Se conserva este ADR como registro histórico; ver
+> `docs/FASES.md`, sección 0.
 
 ## Contexto
 

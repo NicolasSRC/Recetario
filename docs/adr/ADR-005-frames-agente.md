@@ -1,8 +1,14 @@
 # ADR-005 · Frames, lector de pantalla y agente determinista
 
-- **Estado:** aceptado
+- **Estado:** ⏸️ **reemplazado** por el pivote «solo descripción» (2026-12-14)
 - **Fecha:** 2026-11-11
-- **Fase:** F4
+- **Fase:** F4 (retirada)
+
+> **Nota (2026-12-14):** esta decisión ya no describe el sistema. Se eliminaron
+> la descarga de video/audio, los frames, el OCR/visión y el agente. El pipeline
+> actual lee solo la descripción pública con yt-dlp y ejecuta tres pasos fijos:
+> `get_metadata`, `extract_recipe` y `save_recipe`. Se conserva este ADR como
+> registro histórico; ver `docs/FASES.md`, sección 0.
 
 ## Contexto
 

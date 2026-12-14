@@ -40,9 +40,8 @@ def create_job(payload: JobCreate, request: Request, session: SessionDep) -> Job
     if kind == "texto":
         job_payload = {
             "author": payload.author,
-            "caption": payload.caption,
-            "transcript": payload.transcript,
-            "screen_text": payload.screen_text,
+            "description": payload.description or payload.caption,
+            "video_url": payload.video_url,
         }
 
     job = JobRow(kind=kind, source_url=source_url, payload=job_payload)

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "recetario"
 version = "0.1.0"
-description = "Recetario con IA: de un TikTok a una receta estructurada y validada"
+description = "Recetario con IA: organiza la descripción de un video en una receta validada"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.7",
@@ -18,10 +18,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Transcripción local. Instalar con: pip install -e "backend[audio]"
-audio = ["faster-whisper>=1.0"]
-# OCR local de frames (F4). Requiere además el binario de Tesseract.
-ocr = ["pytesseract>=0.3", "Pillow>=10"]
 # F2 en adelante.
 api = [
     "fastapi>=0.112",
@@ -75,7 +71,7 @@ ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["yt_dlp.*", "faster_whisper.*", "celery.*", "redis.*"]
+module = ["yt_dlp.*", "celery.*", "redis.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

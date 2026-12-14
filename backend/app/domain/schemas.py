@@ -42,7 +42,11 @@ class Unit(StrEnum):
 
 
 class Evidence(StrEnum):
-    """De dónde salió cada dato (RE-01)."""
+    """De dónde salió cada dato (RE-01).
+
+    Hoy solo se produce `caption` (descripción del video o texto manual); `audio`
+    y `pantalla` se conservan para poder leer recetas guardadas antes del pivote.
+    """
 
     CAPTION = "caption"
     AUDIO = "audio"
@@ -194,3 +198,38 @@ class Recipe(RecipeDraft):
     source: Source
     extraction: Extraction = Field(default_factory=Extraction)
     status: Status = Status.POR_REVISAR
+    image_url: str | None = Field(
+        default=None,
+        description="Foto de la receta: ruta /media/... o URL http(s)",
+    )
+    video_url: str | None = Field(
+        default=None,
+        description="Enlace opcional al video original",
+    )
+
+    @field_validator("image_url", "video_url", mode="before")
+    @classmethod
+    def _clean_optional_url(cls, value: object) -> object:
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return cleaned or None
+        return value
+
+    @field_validator("video_url")
+    @classmethod
+    def _video_url_must_be_http(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not value.lower().startswith(("http://", "https://")):
+            raise ValueError("el enlace del video debe empezar por http:// o https://")
+        return value
+
+    @field_validator("image_url")
+    @classmethod
+    def _image_url_must_be_safe(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        lowered = value.lower()
+        if lowered.startswith(("http://", "https://")) or value.startswith("/media/"):
+            return value
+        raise ValueError("la foto debe ser una URL http(s) o una ruta /media/")

@@ -65,45 +65,45 @@ export default function LibraryPage() {
           aria-hidden
           className="pointer-events-none absolute -right-10 top-1/2 hidden h-64 w-64 -translate-y-1/2 md:block"
         >
-          <div className="absolute inset-0 rotate-6 rounded-lg border border-gold/25 bg-gradient-to-br from-wine/60 to-[#3a1a20] shadow-book" />
-          <div className="absolute inset-0 translate-x-4 translate-y-4 rounded-lg border border-gold/20 bg-gradient-to-br from-sage/50 to-[#2a3326] shadow-book" />
+          <div className="absolute inset-0 rotate-6 rounded-lg border border-accent/25 bg-gradient-to-br from-primary/70 to-[#123024] shadow-book" />
+          <div className="absolute inset-0 translate-x-4 translate-y-4 rounded-lg border border-accent/20 bg-gradient-to-br from-sage/60 to-[#1b3527] shadow-book" />
           <div className="spine absolute inset-y-0 left-0 w-4 rounded-l-lg" />
-          <div className="absolute inset-6 flex flex-col justify-between rounded border border-gold/30 p-4">
+          <div className="absolute inset-6 flex flex-col justify-between rounded border border-accent/30 p-4">
             <span className="font-serif text-2xl text-paper/90">
               Recetario
             </span>
-            <span className="text-[0.6rem] uppercase tracking-[0.3em] text-gold-soft/80">
+            <span className="text-[0.6rem] uppercase tracking-[0.3em] text-accent-soft/80">
               cocina · memoria
             </span>
           </div>
         </div>
 
         <div className="relative max-w-2xl">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.32em] text-gold-soft/80">
+          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.32em] text-accent-soft/80">
             Tu biblioteca de cocina
           </p>
           <h1 className="mt-3 font-serif text-4xl leading-tight text-paper sm:text-5xl">
-            Cada video,
+            Una descripción,
             <br />
             una página.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-relaxed text-paper/70 sm:text-base">
-            Guarda las recetas que encuentras en TikTok y escríbelas a mano. Se
-            leen como un libro: una receta por página, con sus ingredientes y
-            sus pasos.
+            Pega el enlace de un video y el recetario lee su descripción para
+            ordenar la receta. También puedes escribirla a mano, con foto y
+            enlace. Se leen como un libro: una receta por página.
           </p>
 
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
               href="/importar"
-              className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-desk shadow-card transition hover:bg-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper"
+              className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-desk shadow-card transition hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper"
             >
               <ImportIcon width={18} height={18} />
               Importar un video
             </Link>
             <Link
               href="/nueva"
-              className="inline-flex items-center gap-2 rounded-full border border-paper/25 px-5 py-2.5 text-sm font-semibold text-paper/90 transition hover:border-paper/50 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              className="inline-flex items-center gap-2 rounded-full border border-paper/25 px-5 py-2.5 text-sm font-semibold text-paper/90 transition hover:border-paper/50 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <PlusIcon width={18} height={18} />
               Escribir una receta
@@ -148,7 +148,7 @@ export default function LibraryPage() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Buscar por receta o ingrediente…"
-                className="w-full rounded-full border border-white/15 bg-white/5 py-2.5 pl-9 pr-4 text-sm text-paper placeholder:text-paper/35 focus:border-gold/60 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-gold/25"
+                className="w-full rounded-full border border-white/15 bg-white/5 py-2.5 pl-9 pr-4 text-sm text-paper placeholder:text-paper/35 focus:border-accent/60 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-accent/25"
               />
             </label>
 
@@ -165,7 +165,7 @@ export default function LibraryPage() {
                   aria-pressed={status === filter.value}
                   className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                     status === filter.value
-                      ? "border-gold/60 bg-gold/15 text-gold-soft"
+                      ? "border-accent/60 bg-accent/15 text-accent-soft"
                       : "border-white/10 text-paper/60 hover:border-white/25 hover:text-paper"
                   }`}
                 >
@@ -179,7 +179,7 @@ export default function LibraryPage() {
         {error ? (
           <div
             role="alert"
-            className="rounded-xl border border-wine/40 bg-wine/15 p-5 text-sm text-paper/80"
+            className="rounded-xl border border-primary/40 bg-primary/15 p-5 text-sm text-paper/80"
           >
             <p className="font-semibold text-paper">
               No se pudo abrir el recetario
@@ -214,7 +214,7 @@ export default function LibraryPage() {
           </ul>
         ) : (
           <div className="paper flex flex-col items-center rounded-xl px-6 py-14 text-center shadow-card">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-wine">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-accent/40 bg-accent/10 text-primary">
               <BookIcon width={30} height={30} />
             </span>
             <h3 className="mt-5 font-serif text-2xl text-ink">
@@ -225,12 +225,12 @@ export default function LibraryPage() {
             <p className="mt-2 max-w-md text-sm leading-relaxed text-ink-soft">
               {query || status
                 ? "Prueba con otro ingrediente o quita los filtros para ver todo el recetario."
-                : "Importa un video de TikTok o escribe tu primera receta a mano. Aparecerá aquí como una página más del libro."}
+                : "Pega el enlace o la descripción de un video, o escribe tu primera receta a mano. Aparecerá aquí como una página más del libro."}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 href="/importar"
-                className="inline-flex items-center gap-2 rounded-full bg-wine px-4 py-2 text-sm font-semibold text-paper transition hover:bg-wine-soft"
+                className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-paper transition hover:bg-primary-soft"
               >
                 <ImportIcon width={17} height={17} />
                 Importar un video

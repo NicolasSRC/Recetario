@@ -33,6 +33,10 @@ def to_jsonld(recipe: Recipe) -> dict[str, Any]:
 
     if recipe.description:
         data["description"] = recipe.description
+    if recipe.image_url:
+        data["image"] = recipe.image_url
+    if recipe.video_url:
+        data["video"] = {"@type": "VideoObject", "url": recipe.video_url}
     if recipe.servings is not None:
         data["recipeYield"] = str(recipe.servings)
     if (prep := _iso_duration(recipe.prep_time_min)) is not None:
@@ -70,6 +74,9 @@ def to_jsonld(recipe: Recipe) -> dict[str, Any]:
 def to_markdown(recipe: Recipe) -> str:
     lines = [f"# {recipe.title}", ""]
 
+    if recipe.image_url:
+        lines.extend([f"![Foto de {recipe.title}]({recipe.image_url})", ""])
+
     if recipe.description:
         lines.extend([recipe.description, ""])
 
@@ -100,7 +107,10 @@ def to_markdown(recipe: Recipe) -> str:
         lines.extend(["## Etiquetas", "", ", ".join(recipe.tags), ""])
 
     author = recipe.source.author or "Autor desconocido"
-    lines.extend(["---", "", f"Fuente: {author} — {recipe.source.url}"])
+    source_line = f"Fuente: {author} — {recipe.source.url}"
+    if recipe.video_url:
+        source_line += f" · Video: {recipe.video_url}"
+    lines.extend(["---", "", source_line])
 
     return "\n".join(lines)
 

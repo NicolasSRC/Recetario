@@ -1,7 +1,7 @@
 """Pipeline de extracción: contexto -> LLM -> ensamblado -> validación.
 
-La parte predecible es fija (una llamada al LLM con reintentos). Las decisiones
-dependientes del contenido llegan en F4, con el agente.
+El pipeline es fijo: una llamada al LLM con reintentos cuando la validación
+falla. No hay agente ni decisiones sobre qué fuentes leer.
 """
 
 from __future__ import annotations

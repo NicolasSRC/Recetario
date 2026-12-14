@@ -12,6 +12,13 @@ const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 
+/** Convierte una ruta `/media/...` del backend en una URL absoluta. */
+export function mediaUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -105,6 +112,20 @@ export const api = {
 
   deleteRecipe(id: string): Promise<void> {
     return request<void>(`/api/v1/recipes/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  uploadRecipeImage(id: string, file: File): Promise<Recipe> {
+    return request<Recipe>(`/api/v1/recipes/${encodeURIComponent(id)}/image`, {
+      method: "PUT",
+      body: file,
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+    });
+  },
+
+  deleteRecipeImage(id: string): Promise<Recipe> {
+    return request<Recipe>(`/api/v1/recipes/${encodeURIComponent(id)}/image`, {
       method: "DELETE",
     });
   },

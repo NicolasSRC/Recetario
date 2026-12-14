@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -35,8 +35,36 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 
 def init_db(engine: Engine) -> None:
-    """Crea las tablas. Las migraciones con Alembic llegan en F5."""
+    """Crea las tablas y aplica las columnas nuevas que falten.
+
+    El proyecto no usa Alembic todavía: `create_all` no añade columnas a una
+    tabla existente, así que las migraciones aditivas se hacen aquí.
+    """
     Base.metadata.create_all(engine)
+    _add_missing_recipe_media_columns(engine)
+
+
+def _add_missing_recipe_media_columns(engine: Engine) -> None:
+    inspector = inspect(engine)
+    if "recipes" not in inspector.get_table_names():
+        return
+
+    existing = {column["name"] for column in inspector.get_columns("recipes")}
+    missing = [
+        ("image_url", "VARCHAR(1000)"),
+        ("video_url", "VARCHAR(1000)"),
+    ]
+    statements = [
+        f"ALTER TABLE recipes ADD COLUMN {name} {kind}"
+        for name, kind in missing
+        if name not in existing
+    ]
+    if not statements:
+        return
+
+    with engine.begin() as connection:
+        for statement in statements:
+            connection.execute(text(statement))
 
 
 @contextmanager

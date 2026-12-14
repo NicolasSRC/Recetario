@@ -59,9 +59,9 @@ test("alta manual, edición, PDF y búsqueda en la estantería", async ({ page }
 test("ingesta simulada: trabajo, revisión y aprobación", async ({ page }) => {
   await page.goto("/importar");
 
-  await page.getByRole("tab", { name: "Pegar texto" }).click();
+  await page.getByRole("tab", { name: "Pegar descripción" }).click();
   await page
-    .getByLabel("Caption del video")
+    .getByLabel("Descripción del video")
     .fill("2 pechugas de pollo y 1 limón para una receta rápida");
   await page.getByRole("button", { name: "Extraer la receta" }).click();
 

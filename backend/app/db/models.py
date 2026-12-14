@@ -81,6 +81,9 @@ class RecipeRow(Base):
     flags: Mapped[list[str]] = mapped_column(JSON, default=list)
     field_confidence: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
 
+    image_url: Mapped[str | None] = mapped_column(String(1000))
+    video_url: Mapped[str | None] = mapped_column(String(1000))
+
     source_id: Mapped[int] = mapped_column(
         ForeignKey("sources.id", ondelete="CASCADE"), unique=True
     )
@@ -167,7 +170,7 @@ class JobRow(Base):
 
 
 class JobEventRow(Base):
-    """Registro de cada herramienta del agente (RA-04).
+    """Registro de cada paso del trabajo (lectura, extracción, guardado).
 
     `input` lleva el paso y `output` el texto, el resultado y el error: así la
     tabla que ya existía en F2 sirve sin migración.

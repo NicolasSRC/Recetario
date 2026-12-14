@@ -1,29 +1,30 @@
 # Recetario con IA
 
-Convierte un enlace de TikTok de cocina en una receta estructurada, validada y
-guardada en un recetario propio que se puede buscar, editar y exportar.
+Lee la descripción pública de un video de cocina (o el texto que pegues a mano)
+y la convierte en una receta estructurada, validada y guardada en un recetario
+propio que se puede buscar, editar y exportar. Cada receta puede llevar una foto
+y, si quieres, el enlace del video original.
 
-> **Estado:** F2, F3 y F5 completadas; F4 implementada y verificada de punta a
-> punta con 15 videos reales (metadatos, audio, frames y OCR). La extracción real
-> con el modelo gratuito de OpenCode ya funciona (fixture 01: 5 ingredientes, 3
-> pasos, confianza 0.9). Falta correr el lote de 15 videos para cerrar el
-> criterio 10/15 y la medición OCR vs visión, porque el lote disponible es de
-> recetas habladas y casi no trae texto en pantalla.
+> **Estado:** F2, F3 y F5 completadas. El proyecto se reorientó para **no
+> descargar el video ni el audio**: solo se leen metadatos y descripción con
+> `yt-dlp`. Se retiraron transcripción, fotogramas, OCR, visión y el agente por
+> herramientas. Backend con 140 pruebas, `ruff` y `mypy` en verde; frontend con
+> lint, typecheck, build y E2E en verde.
 > Ver [`docs/FASES.md`](docs/FASES.md).
 
 ## Qué resuelve
 
-- Ingesta de una URL de TikTok o de texto manual (caption, transcripción).
-- Unión de caption, audio y texto en pantalla con la fuente de cada dato.
-- Muestreo de frames con `ffmpeg` y lectura del texto en pantalla con OCR local
-  (Tesseract) o un modelo de visión.
-- Un agente que decide qué fuentes usar: si el caption basta, se salta audio y
-  frames; si faltan cantidades o pasos, los pide.
+- Ingesta desde una URL de TikTok leyendo **solo** metadatos y descripción
+  pública; no se descarga el video ni el audio.
+- Entrada manual pegando la descripción del video, para cuando el enlace falla o
+  el video no trae texto útil.
 - Extracción a un esquema único, compatible con schema.org/Recipe.
 - Validación con reintentos y marca `por_revisar` cuando falta evidencia.
-- Trabajos de ingesta en segundo plano con etapas, reintentos, cancelación,
-  costo y traza de cada herramienta.
-- Recetario en forma de libro: una receta por pliego, editable y exportable.
+- Foto de la receta (JPG, PNG o WebP, hasta 10 MB) y enlace de video opcional.
+- Trabajos de ingesta en segundo plano con etapas (`leyendo`, `extrayendo`,
+  `guardando`), reintentos, cancelación y traza de cada paso.
+- Recetario en forma de libro: una receta por pliego, editable y exportable a
+  JSON-LD, Markdown y PDF.
 - Alta manual de recetas sin video, aprobadas al guardar.
 
 ## Stack
@@ -33,11 +34,9 @@ guardada en un recetario propio que se puede buscar, editar y exportar.
 | Lenguaje | Python 3.11 |
 | Esquema y validación | Pydantic 2 |
 | LLM | OpenCode local (`deepseek-v4.1-flash-free`) u API compatible con OpenAI |
-| Descarga | yt-dlp + ffmpeg |
-| Transcripción | faster-whisper (local) |
-| Texto en pantalla | ffmpeg + Tesseract OCR (local) o modelo de visión |
-| Agente | Reglas deterministas RA-01 a RA-05 con herramientas inyectables |
-| API y base de datos | FastAPI + SQLAlchemy 2 + SQLite (Postgres en F5) |
+| Lectura de la descripción | yt-dlp en modo metadatos (`skip_download`) |
+| Fotos | Disco local en `data/media`, servidas en `/media` |
+| API y base de datos | FastAPI + SQLAlchemy 2 + SQLite (Postgres con Docker) |
 | Frontend | Next.js 16 + React 19 + TypeScript + Tailwind 4 |
 
 ## Arranque local (desarrollo)
@@ -48,9 +47,9 @@ guardada en un recetario propio que se puede buscar, editar y exportar.
 | --- | --- |
 | Python 3.11 | Backend |
 | Node.js 22 | Libro (frontend) |
-| ffmpeg | Muestreo de frames (F4) |
-| Tesseract + `spa` | OCR local (opcional) |
 | OpenCode | LLM local sin llave (o una API compatible con OpenAI) |
+
+Ya no hacen falta `ffmpeg`, `faster-whisper` ni Tesseract.
 
 ### 2. Instalación (una sola vez)
 
@@ -58,7 +57,7 @@ guardada en un recetario propio que se puede buscar, editar y exportar.
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install --upgrade pip
-pip install -e "backend[api,audio,ocr,queue,dev]"
+pip install -e "backend[api,queue,dev]"
 Copy-Item .env.example .env
 ```
 
@@ -69,9 +68,7 @@ directamente a `.\.venv\Scripts\python.exe`.
 Extras incluidos:
 
 - `api`: FastAPI, SQLAlchemy, PDF y driver de Postgres.
-- `audio`: faster-whisper para transcribir.
-- `ocr`: pytesseract y Pillow.
-- `queue`: Celery y Redis (F5).
+- `queue`: Celery y Redis (Docker).
 - `dev`: pytest, ruff, mypy y pip-audit.
 
 ### 3. Arrancar el backend
@@ -88,8 +85,9 @@ Comprobar:
 - Salud: <http://127.0.0.1:8000/health>
 - Documentación interactiva: <http://127.0.0.1:8000/docs>
 
-La base de datos SQLite (`backend/data/recetario.db`) se crea sola al arrancar.
-Los trabajos se ejecutan en hilos (`RECETARIO_JOB_RUNNER=thread`), sin Redis.
+La base de datos SQLite (`backend/data/recetario.db`) y la carpeta de fotos
+(`backend/data/media`) se crean solas al arrancar. Los trabajos se ejecutan en
+hilos (`RECETARIO_JOB_RUNNER=thread`), sin Redis.
 
 ### Modelos gratuitos de OpenCode
 
@@ -150,76 +148,53 @@ en `frontend/.env.local.example`.
 
 ### 5. Probar el flujo
 
-1. `/nueva`: crear una receta sin video.
-2. `/importar`: pegar una URL de TikTok o texto y seguir el estado del trabajo.
-3. `/recetas/[id]`: revisar, aprobar, editar, imprimir y exportar.
+1. `/importar`: pegar la URL de un video (se lee su descripción) o pegar la
+   descripción a mano; seguir el estado del trabajo.
+2. `/recetas/[id]`: revisar, aprobar, editar, añadir foto o enlace de video,
+   imprimir y exportar.
+3. `/nueva`: escribir una receta desde cero con foto y video opcionales.
 
-### OCR opcional (Windows)
-
-Además del extra `[ocr]`, hace falta el binario de Tesseract y el idioma
-español:
-
-```powershell
-winget install --id UB-Mannheim.TesseractOCR -e
-# Descarga spa.traineddata de tessdata_fast a una carpeta propia y define
-# TESSDATA_PREFIX para no necesitar permisos de administrador:
-#   [Environment]::SetEnvironmentVariable(
-#     "TESSDATA_PREFIX", "$env:LOCALAPPDATA\Tesseract-OCR\tessdata", "User")
-```
-
-En Linux: `sudo apt install tesseract-ocr tesseract-ocr-spa`.
-
-El lector descarta por defecto palabras con confianza menor a 60 y frames sin
-una palabra fuerte; se ajusta con `RECETARIO_TESSERACT_MIN_CONFIDENCE`.
-
-### Uso
+### Uso desde la CLI
 
 ```powershell
 # Normalizar un ingrediente
 python -m app.cli parse "1 1/2 tazas de harina integral"
 
-# Ver el contexto que se enviaría al modelo (sin llamarlo)
-python -m app.cli ingest --caption-file fixtures\caption_01.txt --dry-run
+# Ver el contexto (la descripción) que se enviaría al modelo, sin llamarlo
+python -m app.cli ingest --description-file fixtures\caption_01.txt --dry-run
 
-# Extraer una receta a JSON
-python -m app.cli ingest --caption-file fixtures\caption_01.txt --out receta.json
+# Extraer una receta a JSON desde la descripción pegada
+python -m app.cli ingest --description-file fixtures\caption_01.txt --out receta.json
 
-# Desde una URL (requiere yt-dlp, ffmpeg y el extra [audio])
+# Desde una URL: solo se leen metadatos y descripción (requiere yt-dlp)
 python -m app.cli ingest --url https://vm.tiktok.com/XXXX/
-
-# Ingesta por URL sin leer frames (útil para aislar el resto del pipeline)
-python -m app.cli ingest --url https://vm.tiktok.com/XXXX/ --no-frames --interval 2
-
-# Muestrear un video local y leer su texto en pantalla (RF-12)
-python -m app.cli frames --video C:\ruta\video.mp4 --interval 2 --out frames.txt
-
-# Comparar OCR y visión sobre los mismos frames
-python -m app.evals.screen_text --video C:\ruta\video.mp4 --expected fixtures\screen_text_01.txt --readers tesseract,vision
 ```
 
-El agente imprime su traza en `stderr`: pasos, herramienta, resultado, duración
-y costo. En la API, la misma traza viaja en `JobOut.events`.
+`--caption-file` sigue funcionando como alias de `--description-file`. La CLI
+imprime la traza en `stderr`; en la API, la misma traza viaja en `JobOut.events`.
 
 ### Endpoints principales
 
 - Documentación interactiva: <http://127.0.0.1:8000/docs>
 - Recetas: `GET/POST /api/v1/recipes` · `GET/PATCH/DELETE /api/v1/recipes/{id}`
+- Foto: `PUT /api/v1/recipes/{id}/image` (cuerpo binario) · `DELETE /api/v1/recipes/{id}/image`
+- Medios: `GET /media/recipes/{archivo}`
 - Exportación: `GET /api/v1/recipes/{id}/export?format=jsonld|md|pdf`
 - Trabajos: `POST /api/v1/jobs` · `GET /api/v1/jobs/{id}` · `POST /api/v1/jobs/{id}/retry` · `POST /api/v1/jobs/{id}/cancel`
-- Traza del agente: `GET /api/v1/jobs/{id}` devuelve `events` con paso,
+- Traza del trabajo: `GET /api/v1/jobs/{id}` devuelve `events` con paso,
   herramienta, entrada, salida, duración, costo y error.
 
-La base de datos es SQLite (`backend/data/recetario.db`) y se crea sola al
-arrancar. En Docker se usa Postgres.
+La foto se envía como cuerpo binario con el `Content-Type` de la imagen (no
+multipart). El backend valida la firma del archivo, no solo la extensión.
 
 ### Páginas del libro
 
 | Ruta | Qué hace |
 | --- | --- |
-| `/` | Estantería: búsqueda, filtros y tarjetas de recetas |
-| `/recetas/[id]` | Libro abierto: ingredientes a la izquierda, pasos a la derecha; editar, aprobar, imprimir y exportar |
-| `/nueva` | Alta manual de una receta sin video |
-| `/importar` | Pegar una URL de TikTok o texto y seguir el estado del trabajo |
+| `/` | Estantería: búsqueda, filtros y tarjetas con portada |
+| `/recetas/[id]` | Libro abierto: foto, ingredientes a la izquierda, pasos a la derecha; editar, aprobar, imprimir y exportar |
+| `/nueva` | Alta manual de una receta con foto y video opcionales |
+| `/importar` | Leer la descripción de un video o pegarla a mano y seguir el estado del trabajo |
 
 La verificación se hace con:
 
@@ -235,7 +210,7 @@ cmd /c "npm run e2e"
 los dos flujos de Playwright: alta manual/edición/PDF/búsqueda e ingesta
 simulada con revisión y aprobación. En CI corre con Chromium.
 
-## Arranque con Docker (F5)
+## Arranque con Docker
 
 La forma reproducible de levantar todo (Postgres + pgvector, Redis, API, worker
 de Celery y frontend) es Docker Compose.
@@ -275,9 +250,10 @@ docker compose ps
 | Postgres | `localhost:5432` (usuario `recetario`) |
 | Redis | `localhost:6379` |
 
-El primer arranque tarda: construye las imágenes (ffmpeg, Tesseract, `spa`,
-faster-whisper) y descarga el modelo de transcripción la primera vez que se
-procesa un video.
+El primer arranque tarda lo que tarda en construir las imágenes; ya no descarga
+modelos de transcripción ni instala OCR. Las fotos se guardan en
+`data/media/recipes` (volumen `./data:/app/data`), así que sobreviven a
+`docker compose down`.
 
 ### 4. Comprobar el worker y los datos
 
@@ -295,7 +271,7 @@ espera exponencial 5 s → 10 s → 20 s y tope de 3 intentos.
 
 ```powershell
 docker compose down          # conserva los volúmenes
-docker compose down -v       # borra Postgres, Redis y la caché de Whisper
+docker compose down -v       # borra Postgres, Redis, las recetas y las fotos
 ```
 
 ### Diferencias con el arranque local
@@ -305,7 +281,7 @@ docker compose down -v       # borra Postgres, Redis y la caché de Whisper
 | Base de datos | SQLite (`backend/data/recetario.db`) | Postgres 16 + pgvector |
 | Cola | Hilos (`thread`) | Celery + Redis |
 | LLM | OpenCode local o API | API compatible con OpenAI |
-| OCR | Tesseract del sistema | Tesseract dentro de la imagen |
+| Fotos | `backend/data/media` | `/app/data/media` (volumen) |
 
 ### Si aparece «falta RECETARIO_LLM_API_KEY»
 
@@ -359,14 +335,14 @@ cambia de modelo o configura una API compatible con OpenAI.
 
 ```
 backend/app/
-├── domain/        esquema, unidades, confianza, reglas, contenido y agente
-├── ports/         interfaces (extractor, transcriber, LLM, frames, lector)
-├── adapters/      yt-dlp, faster-whisper, OpenCode, OpenAI, manual, OCR, visión
-├── pipeline/      orquestación, validación con reintentos y agente
+├── domain/        esquema, unidades, confianza, reglas y contenido (descripción)
+├── ports/         interfaces (extractor de metadatos, LLM)
+├── adapters/      yt-dlp (metadatos), OpenCode, OpenAI, entrada manual
+├── pipeline/      extracción con reintentos y validación
 ├── db/            modelos SQLAlchemy y repositorio
 ├── jobs/          trabajos, etapas, traza, runner en hilos y Celery
-├── api/           routers y esquemas HTTP
-├── evals/         comparación de lectores de texto en pantalla
+├── api/           routers, esquemas HTTP y exportación
+├── media.py       guardado y servido de fotos
 └── cli.py         interfaz de línea de comandos
 
 frontend/
@@ -382,36 +358,23 @@ configuración, no código.
 ## Límites conocidos
 
 - Los modelos gratuitos de OpenCode solo funcionan desde OpenCode y tienen cuota;
-  el adaptador informa `provider.free-limit` con el tiempo de espera. Al cierre
-  de esta validación la cuota seguía agotada, así que no se pudo contar 10/15
-  recetas válidas.
+  el adaptador informa `provider.free-limit` con el tiempo de espera.
 - `yt-dlp` puede romperse cuando TikTok cambia su sitio; por eso existe la
-  entrada manual y las fixtures para pruebas.
-- El OCR necesita el binario de Tesseract y el extra `[ocr]`. En este equipo
-  están instalados (Tesseract 5.4 + `spa`) y la ruta está verificada con un
-  video sintético (F1 = 1.0) y con frames reales. Si falta el binario, el agente
-  registra la llamada como fallida y sigue con las demás fuentes.
-- **Texto en pantalla real:** de los 15 videos de prueba, ninguno muestra
-  ingredientes con cantidad en pantalla; el OCR solo recupera títulos
-  (`ARROZ`, `Papas rellenas`, `Sopa de papa CREMOSA`) y algún logotipo. Por eso
-  la mejora de F4 frente a F1 aún no es medible con ese lote.
-- **Audio real:** 12/15 videos tienen voz transcribible. Los videos 02, 03 y 10
-  no tienen voz reconocible (audio musical); el agente no aborta: registra el
-  fallo y continúa con el caption. Si el caption tampoco alcanza, la receta
-  queda `por_revisar` o se rechaza.
-- La comparación OCR vs visión sigue pendiente: falta configurar una llave de
-  visión y un lote con texto de receta visible y anotado.
-- La transcripción con `small` funcionó bien con voz real en español (video 01:
-  1742 caracteres, 48,7 s); los videos en inglés pueden requerir `language=en`
-  o un modelo mayor.
+  entrada manual (pegar la descripción) y las fixtures para pruebas.
+- Solo se lee la descripción pública. Si un video no trae ingredientes ni pasos
+  escritos, hay que pegar el texto a mano: el proyecto ya no transcribe audio ni
+  lee texto en pantalla.
+- Las fotos se guardan en disco local y se sirven desde la misma API; no hay CDN
+  ni copia de seguridad automática.
 - El recetario es de uso personal y un solo usuario.
-- No se guardan ni se republican los videos.
+- No se descargan, guardan ni republican los videos.
 
 ## Aviso legal
 
 Proyecto de uso personal. Se respetan los términos de TikTok y los derechos de
-los autores: se cita siempre al autor y la fuente, y el video se elimina al
-terminar el procesamiento.
+los autores: se cita siempre al autor y la fuente, y solo se leen los metadatos y
+la descripción pública del video. El enlace del video se guarda como referencia,
+nunca el archivo.
 
 ## Documentación
 

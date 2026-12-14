@@ -10,10 +10,11 @@ from fastapi.testclient import TestClient
 from app.adapters.opencode_llm import OpenCodeQuotaError
 from app.config import Settings
 from app.db.models import JobEventRow
-from app.domain.content import Transcript, VideoMetadata
+from app.domain.content import VideoMetadata
 from app.domain.schemas import RecipeDraft
 from app.domain.validation import NotARecipeError
 from app.jobs.service import (
+    DescriptionEmptyError,
     JobErrorCode,
     JobStage,
     JobStatus,
@@ -135,7 +136,8 @@ def test_procesar_trabajo_de_texto(
 
     recipe = client.get(f"/api/v1/recipes/{body['recipe_id']}").json()
     assert recipe["title"] == "Pollo al limón"
-    assert recipe["source"]["platform"] == "tiktok"
+    assert recipe["source"]["platform"] == "manual"
+    assert recipe["video_url"] is None
 
 
 def test_no_es_receta(book: tuple[TestClient, Any, RecordingRunner, FakeLLM]) -> None:
@@ -237,7 +239,7 @@ def test_no_reintentar_trabajo_en_cola(
     [
         (NotARecipeError("x"), JobErrorCode.NO_ES_RECETA),
         (OpenCodeQuotaError("x"), JobErrorCode.CUOTA_AGOTADA),
-        (ValueError("la transcripción quedó vacía"), JobErrorCode.TRANSCRIPCION_VACIA),
+        (DescriptionEmptyError("sin descripción"), JobErrorCode.DESCRIPCION_VACIA),
         (RuntimeError("boom"), JobErrorCode.ERROR_INTERNO),
     ],
 )
@@ -247,15 +249,13 @@ def test_clasificacion_de_errores(exc: BaseException, expected: JobErrorCode) ->
 
 def test_etapas_definidas() -> None:
     assert [stage.value for stage in JobStage] == [
-        "descargando",
-        "transcribiendo",
-        "leyendo_pantalla",
+        "leyendo",
         "extrayendo",
         "guardando",
     ]
 
 
-def test_procesar_trabajo_por_url_con_agente(
+def test_procesar_trabajo_por_url_leyendo_la_descripcion(
     book: tuple[TestClient, Any, RecordingRunner, FakeLLM],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -267,23 +267,13 @@ def test_procesar_trabajo_por_url_con_agente(
             pass
 
         async def get_metadata(self, url: str) -> VideoMetadata:
-            return VideoMetadata(url=url, caption="Pollo al limón en 25 minutos")
-
-        async def download_audio(self, _url: str, dest: Any) -> Any:
-            return dest
-
-        async def download_video(self, _url: str, dest: Any) -> Any:
-            return dest
-
-    class FakeTranscriber:
-        def __init__(self, **_kwargs: Any) -> None:
-            pass
-
-        async def transcribe(self, _path: Any) -> Transcript:
-            return Transcript(text="Marina el pollo y cocínalo a la plancha.")
+            return VideoMetadata(
+                url=url,
+                canonical_url=url,
+                caption="Pollo al limón en 25 minutos",
+            )
 
     monkeypatch.setattr("app.jobs.service.YtDlpExtractor", FakeExtractor)
-    monkeypatch.setattr("app.jobs.service.WhisperTranscriber", FakeTranscriber)
 
     _run(app, job["id"])
 
@@ -294,11 +284,34 @@ def test_procesar_trabajo_por_url_con_agente(
 
     tools = [event["tool"] for event in body["events"]]
     assert tools[0] == "get_metadata"
-    assert "transcribe_audio" in tools
     assert "extract_recipe" in tools
-    assert "validate_recipe" in tools
     assert "save_recipe" in tools
-    assert "extract_frames" not in tools
+
+    recipe = client.get(f"/api/v1/recipes/{body['recipe_id']}").json()
+    assert recipe["video_url"] == "https://tiktok.com/@chef/video/1"
+
+
+def test_url_sin_descripcion_falla(
+    book: tuple[TestClient, Any, RecordingRunner, FakeLLM],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, app, _runner, _llm = book
+    job = _create(client, source_url="tiktok.com/@chef/video/1")
+
+    class FakeExtractor:
+        def __init__(self, **_kwargs: Any) -> None:
+            pass
+
+        async def get_metadata(self, url: str) -> VideoMetadata:
+            return VideoMetadata(url=url, caption="   ")
+
+    monkeypatch.setattr("app.jobs.service.YtDlpExtractor", FakeExtractor)
+
+    _run(app, job["id"])
+
+    body = client.get(f"/api/v1/jobs/{job['id']}").json()
+    assert body["status"] == JobStatus.FALLIDA
+    assert body["error_code"] == JobErrorCode.DESCRIPCION_VACIA
 
 
 def test_trabajo_expone_las_llamadas_del_agente(

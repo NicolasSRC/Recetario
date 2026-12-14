@@ -90,6 +90,8 @@ def row_to_domain(row: RecipeRow) -> Recipe:
             flags=list(row.flags or []),
         ),
         status=Status(row.status),
+        image_url=row.image_url,
+        video_url=row.video_url,
     )
 
 
@@ -113,6 +115,8 @@ def _apply_recipe(session: Session, row: RecipeRow, recipe: Recipe) -> None:
     row.sources_used = [value.value for value in recipe.extraction.sources_used]
     row.flags = list(recipe.extraction.flags)
     row.field_confidence = dict(recipe.extraction.field_confidence)
+    row.image_url = recipe.image_url
+    row.video_url = recipe.video_url
 
     row.ingredients = [
         IngredientRow(

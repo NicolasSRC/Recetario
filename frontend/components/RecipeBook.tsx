@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import Link from "next/link";
@@ -19,7 +20,7 @@ import {
 } from "@/components/Icons";
 import { RecipeForm } from "@/components/RecipeForm";
 import { StatusBadge } from "@/components/StatusBadge";
-import { api } from "@/lib/api";
+import { api, mediaUrl } from "@/lib/api";
 import {
   authorName,
   difficultyLabel,
@@ -28,7 +29,7 @@ import {
   formatMinutes,
   formatTotalTime,
 } from "@/lib/format";
-import type { Recipe, RecipeContent, RecipePage } from "@/lib/types";
+import type { Recipe, RecipeFormResult, RecipePage } from "@/lib/types";
 
 const flagLabels: Record<string, string> = {
   pasos_insuficientes: "Faltan pasos",
@@ -56,7 +57,7 @@ function MetaStat({
 }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="text-gold" aria-hidden>
+      <span className="text-accent" aria-hidden>
         {icon}
       </span>
       <span>
@@ -71,10 +72,10 @@ function MetaStat({
 
 function Ornament() {
   return (
-    <div className="my-5 flex items-center gap-3 text-gold/70" aria-hidden>
-      <span className="h-px flex-1 bg-gradient-to-r from-transparent via-gold/40 to-gold/40" />
+    <div className="my-5 flex items-center gap-3 text-accent/70" aria-hidden>
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent via-accent/40 to-accent/40" />
       <span className="text-xs tracking-[0.4em]">❦</span>
-      <span className="h-px flex-1 bg-gradient-to-l from-transparent via-gold/40 to-gold/40" />
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent via-accent/40 to-accent/40" />
     </div>
   );
 }
@@ -180,8 +181,16 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editing, previous?.id, next?.id, goTo]);
 
-  async function handleSave(content: RecipeContent) {
-    const updated = await api.updateRecipe(recipeId, content);
+  async function handleSave(result: RecipeFormResult) {
+    let updated = await api.updateRecipe(recipeId, result.content);
+
+    if (result.removeImage) {
+      updated = await api.deleteRecipeImage(recipeId);
+    }
+    if (result.imageFile) {
+      updated = await api.uploadRecipeImage(recipeId, result.imageFile);
+    }
+
     setRecipe(updated);
     setSiblings((current) =>
       current.map((item) => (item.id === recipeId ? updated : item)),
@@ -252,7 +261,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
           <button
             type="button"
             onClick={() => void retryLoad()}
-            className="rounded-full bg-wine px-5 py-2 text-sm font-semibold text-paper transition hover:bg-wine-soft"
+            className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-paper transition hover:bg-primary-soft"
           >
             Reintentar
           </button>
@@ -365,7 +374,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
             onClick={() => void handleDelete()}
             disabled={working !== null}
             aria-label="Borrar receta"
-            className="inline-flex items-center gap-2 rounded-full border border-wine/40 px-3 py-2 text-sm text-wine-soft transition hover:bg-wine/20 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full border border-danger/40 px-3 py-2 text-sm text-danger-soft transition hover:bg-danger/20 disabled:opacity-60"
           >
             {working === "borrar" ? (
               <SpinnerIcon width={16} height={16} />
@@ -388,14 +397,14 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
       {error ? (
         <p
           role="alert"
-          className="no-print rounded-lg border border-wine/40 bg-wine/15 px-4 py-2 text-sm text-paper/80"
+          className="no-print rounded-lg border border-danger/40 bg-danger/15 px-4 py-2 text-sm text-paper/80"
         >
           {error}
         </p>
       ) : null}
 
       {recipe.status === "por_revisar" ? (
-        <div className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-gold/25 bg-gold/10 px-4 py-3 text-sm text-paper/80">
+        <div className="no-print flex flex-wrap items-center gap-3 rounded-xl border border-accent/25 bg-accent/10 px-4 py-3 text-sm text-paper/80">
           <span className="ribbon rounded-sm px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.18em] text-paper">
             Por revisar
           </span>
@@ -408,7 +417,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
               {recipe.extraction.flags.map((flag) => (
                 <span
                   key={flag}
-                  className="rounded-full border border-gold/30 px-2 py-0.5 text-[0.68rem] text-gold-soft"
+                  className="rounded-full border border-accent/30 px-2 py-0.5 text-[0.68rem] text-accent-soft"
                 >
                   {humanizeFlag(flag)}
                 </span>
@@ -457,6 +466,16 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                   </p>
                 ) : null}
 
+                {recipe.image_url ? (
+                  <figure className="mt-4 overflow-hidden rounded-lg border border-ink-soft/15 shadow-card">
+                    <img
+                      src={mediaUrl(recipe.image_url) ?? ""}
+                      alt={`Foto de ${recipe.title}`}
+                      className="h-56 w-full object-cover sm:h-64"
+                    />
+                  </figure>
+                ) : null}
+
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 border-y border-ink-soft/15 py-4">
                   <MetaStat
                     icon={<ClockIcon width={18} height={18} />}
@@ -485,7 +504,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                   <div className="flex items-baseline justify-between gap-3">
                     <h2
                       id="ingredientes"
-                      className="font-serif text-xl text-wine"
+                      className="font-serif text-xl text-primary"
                     >
                       Ingredientes
                     </h2>
@@ -510,7 +529,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                             >
                               <span
                                 aria-hidden
-                                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold"
+                                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                               />
                               <span>
                                 <span className="font-medium text-ink">
@@ -543,7 +562,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                   <section className="mt-6" aria-labelledby="utensilios">
                     <h2
                       id="utensilios"
-                      className="font-serif text-lg text-wine"
+                      className="font-serif text-lg text-primary"
                     >
                       Utensilios
                     </h2>
@@ -576,7 +595,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                   <div className="flex items-baseline justify-between gap-3">
                     <h2
                       id="preparacion"
-                      className="font-serif text-xl text-wine"
+                      className="font-serif text-xl text-primary"
                     >
                       Preparación
                     </h2>
@@ -591,7 +610,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                       <li key={step.order} className="flex gap-3">
                         <span
                           aria-hidden
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-wine/25 bg-wine/5 font-serif text-sm font-semibold text-wine"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/5 font-serif text-sm font-semibold text-primary"
                         >
                           {step.order}
                         </span>
@@ -615,7 +634,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                   <>
                     <Ornament />
                     <section aria-labelledby="notas">
-                      <h2 id="notas" className="font-serif text-xl text-wine">
+                      <h2 id="notas" className="font-serif text-xl text-primary">
                         Notas
                       </h2>
                       <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
@@ -652,6 +671,17 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
                       className="link-ink mt-1 inline-block break-all"
                     >
                       {recipe.source.url}
+                    </a>
+                  ) : null}
+
+                  {recipe.video_url ? (
+                    <a
+                      href={recipe.video_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/30 px-3 py-1 text-xs font-medium text-primary transition hover:bg-primary/5"
+                    >
+                      Ver el video original
                     </a>
                   ) : null}
 
@@ -694,7 +724,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
               type="button"
               onClick={() => goTo(previous?.id ?? null)}
               disabled={!previous}
-              className="group flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-left transition enabled:hover:border-gold/40 enabled:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+              className="group flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-left transition enabled:hover:border-accent/40 enabled:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
             >
               <ChevronLeftIcon width={18} height={18} className="shrink-0" />
               <span className="min-w-0">
@@ -720,7 +750,7 @@ export function RecipeBook({ recipeId }: { recipeId: string }) {
               type="button"
               onClick={() => goTo(next?.id ?? null)}
               disabled={!next}
-              className="group flex items-center justify-end gap-2 rounded-lg border border-white/10 px-3 py-2 text-right transition enabled:hover:border-gold/40 enabled:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+              className="group flex items-center justify-end gap-2 rounded-lg border border-white/10 px-3 py-2 text-right transition enabled:hover:border-accent/40 enabled:hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
             >
               <span className="min-w-0">
                 <span className="block text-[0.6rem] uppercase tracking-[0.18em] text-paper/40">
