@@ -123,6 +123,7 @@ contra el Postgres de Docker:
 docker compose stop api worker
 cd backend
 $env:RECETARIO_DATABASE_URL="postgresql+psycopg://recetario:recetario@127.0.0.1:5432/recetario"
+# Si definiste POSTGRES_PORT en .env, usa ese mismo puerto en la URL.
 $env:RECETARIO_JOB_RUNNER="thread"
 $env:RECETARIO_LLM_PROVIDER="opencode"
 $env:RECETARIO_OPENCODE_MODEL="opencode/deepseek-v4.1-flash-free"
@@ -247,13 +248,41 @@ docker compose ps
 | API | <http://localhost:8000> |
 | Salud | <http://localhost:8000/health> |
 | OpenAPI | <http://localhost:8000/docs> |
-| Postgres | `localhost:5432` (usuario `recetario`) |
+| Postgres | `localhost:${POSTGRES_PORT}` (por defecto `5432`; usuario `recetario`) |
 | Redis | `localhost:6379` |
 
 El primer arranque tarda lo que tarda en construir las imágenes; ya no descarga
 modelos de transcripción ni instala OCR. Las fotos se guardan en
 `data/media/recipes` (volumen `./data:/app/data`), así que sobreviven a
 `docker compose down`.
+
+### Si Docker no levanta `db` o la API dice `failed to resolve host 'db'`
+
+Suele ser que el puerto **5432 del host ya está ocupado** (por ejemplo, un
+PostgreSQL instalado en Windows). Compose no puede publicar `127.0.0.1:5432` y
+el contenedor `db` no arranca; como consecuencia, `api` y `worker` fallan al
+buscar el host `db`.
+
+Comprueba quién ocupa el puerto:
+
+```powershell
+Get-NetTCPConnection -LocalPort 5432 -State Listen
+netsh interface ipv4 show excludedportrange protocol=tcp
+```
+
+Elige un puerto libre y añádelo a `.env` (la API y el worker dentro de Docker
+siguen usando `db:5432`; solo cambia el puerto del host):
+
+```dotenv
+POSTGRES_PORT=5434
+```
+
+Después recrea los servicios:
+
+```powershell
+docker compose up -d
+docker compose ps
+```
 
 ### 4. Comprobar el worker y los datos
 
