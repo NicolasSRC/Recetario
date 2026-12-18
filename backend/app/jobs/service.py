@@ -325,9 +325,7 @@ async def _recipe_from_url(
         duration_ms=round((time.monotonic() - started) * 1000),
     )
 
-    return recipe.model_copy(
-        update={"video_url": metadata.canonical_url or metadata.url}
-    )
+    return recipe.model_copy(update={"video_url": metadata.canonical_url or metadata.url})
 
 
 async def _recipe_from_text(

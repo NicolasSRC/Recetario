@@ -25,9 +25,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 
 @router.post("", response_model=Recipe, status_code=201)
 def create_recipe(payload: RecipeCreate, session: SessionDep) -> Recipe:
-    draft_data = payload.model_dump(
-        exclude={"source_url", "author", "image_url", "video_url"}
-    )
+    draft_data = payload.model_dump(exclude={"source_url", "author", "image_url", "video_url"})
     draft = RecipeDraft(**draft_data)
 
     # Una receta manual la escribe el usuario: su evidencia es el texto aportado.
@@ -111,9 +109,7 @@ def update_recipe(
 
 
 @router.put("/{recipe_id}/image", response_model=Recipe)
-async def upload_recipe_image(
-    recipe_id: str, request: Request, session: SessionDep
-) -> Recipe:
+async def upload_recipe_image(recipe_id: str, request: Request, session: SessionDep) -> Recipe:
     """Sube una foto (cuerpo binario) y la asocia a la receta."""
     if repository.get_recipe(session, recipe_id) is None:
         raise HTTPException(status_code=404, detail="receta no encontrada")
@@ -134,9 +130,7 @@ async def upload_recipe_image(
 
 
 @router.delete("/{recipe_id}/image", response_model=Recipe)
-def remove_recipe_image(
-    recipe_id: str, request: Request, session: SessionDep
-) -> Recipe:
+def remove_recipe_image(recipe_id: str, request: Request, session: SessionDep) -> Recipe:
     if repository.get_recipe(session, recipe_id) is None:
         raise HTTPException(status_code=404, detail="receta no encontrada")
 

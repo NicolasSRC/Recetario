@@ -25,8 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="Recetario API",
         version="0.3.0",
         description=(
-            "Organiza la descripción de un video en una receta editable, "
-            "con foto y enlace."
+            "Organiza la descripción de un video en una receta editable, con foto y enlace."
         ),
     )
     app.state.settings = settings

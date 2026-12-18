@@ -33,8 +33,8 @@ def test_to_prompt_etiqueta_la_descripcion() -> None:
     prompt = _context().to_prompt()
     assert '<fuente tipo="caption" autor="chef">' in prompt
     assert "<video " in prompt
-    assert "<fuente tipo=\"audio\"" not in prompt
-    assert "<fuente tipo=\"pantalla\"" not in prompt
+    assert '<fuente tipo="audio"' not in prompt
+    assert '<fuente tipo="pantalla"' not in prompt
 
 
 def test_to_prompt_escapa_contenido_peligroso() -> None:
